@@ -872,6 +872,8 @@ def _detect_plain(raw):
             return Command("note", NOTES["__note_close_all"])
         if target in ("edith", "yourself", "you"):
             return Command("note", "To quit me, click the ^ arrow near the clock, right-click my icon and choose Quit EDITH.")
+        if re.search(r"\w\s+(?:is|are|was|were)\s+\w", target):       # "close friends are rare" is chat, not a command
+            return None
         return Command("close", target)
     if casual != low:
         text = low = casual
@@ -917,6 +919,8 @@ def _detect_plain(raw):
     if m:
         return Command("url", "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(m.group(1)),
                        {"label": f"YouTube results for “{m.group(1)}”"})
+    if re.match(r"^search\s+(?:engines?|results?|history|bars?|warrants?|part(?:y|ies))\b.*\s(?:is|are|was|were)\s+\w", low):
+        return None                                       # "search engines are biased" is chat, not a search
     m = re.match(r"^(?:search|google|look up)\s+(?:for\s+)?(.+?)(?:\s+on\s+google)?$", low)
     if m and not re.search(r"\b(in|on|from)\s+" + BROWSER_SITES + r"\b", low):
         return Command("url", "https://www.google.com/search?q=" + urllib.parse.quote_plus(m.group(1)),

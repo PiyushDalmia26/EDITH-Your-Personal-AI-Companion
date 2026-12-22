@@ -547,8 +547,8 @@ Ollama keeps running on its own; quit it from its llama icon in the same place i
 - **"Let EDITH carry out commands"** (Voice & control) switches off everything that touches the PC: opening and closing
   things, volume, brightness, screenshots, timers, file search, and reading the screen or clipboard. To-dos, study
   sessions, the briefing, battery and instant answers still work, since they only use EDITH's own data.
-- **The Chrome agent** asks you before it clicks anything that submits, sends, posts, deletes, pays or shares. It also asks before it opens a site you didn't mention, or types anywhere other than a search box. It never types passwords.
-- **Package versions are pinned** to the ones EDITH was tested with.
+- **The Chrome agent** asks you before it clicks any button that isn't clearly harmless (menus, tabs, search, "show more"), and before any link that looks like it submits, sends, deletes, pays or shares. It also asks before it opens or carries on with a site you didn't mention, even if a link took it there, or types anywhere other than a search box. It never types passwords.
+- **Package versions are limited** so a surprise new release can't change what gets installed: most are pinned exactly, and a few stay within a set range.
 
 What you should do too: give each cloud key a monthly spending limit on its provider's website, and delete a key right away if you think it leaked. Keep Windows and your antivirus up to date (malware already on a PC can read anything you can). And never set Ollama to listen on your network (`OLLAMA_HOST=0.0.0.0`).
 
@@ -562,8 +562,8 @@ What you should do too: give each cloud key a monthly spending limit on its prov
 
 ## Troubleshooting
 
-- **The setup window says Python wasn't found.** Install Python 3.12 or 3.13 from python.org with "Add to PATH" ticked.
-- **Voice didn't install.** You probably have only Python 3.14. Run `py install 3.13`, delete the `.venv` folder and run
+- **The setup window says it needs Python 3.10 to 3.13.** Python 3.14 is too new for the voice parts. Install Python 3.12 or 3.13 from python.org with "Add to PATH" ticked.
+- **Voice didn't install.** An older EDITH may have been set up with Python 3.14. Run `py install 3.13`, delete the `.venv` folder and run
   `Start EDITH.bat` again. Or open **Voice & control** → *Components* → *Install*.
 - **EDITH doesn't hear me.** Check Windows Settings → Privacy → Microphone → allow desktop apps. Speak, then pause for a second.
 - **EDITH is hidden.** Find her round cyan icon in the tray near the clock, or press Ctrl + Alt + Space.

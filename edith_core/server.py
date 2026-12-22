@@ -560,7 +560,7 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------ components (optional packages)
     GROUPS = {
         "voice": ["faster-whisper==1.2.1", "kokoro-onnx==0.6.1", "sounddevice==0.5.6"],
-        "desktop": ["pystray==0.19.5", "pillow>=12,<14", "pynput==1.8.2", "pywebview"],
+        "desktop": ["pystray==0.19.5", "pillow>=12,<14", "pynput==1.8.2", "pywebview>=6,<7"],
         "chrome": ["playwright==1.63.0"],
         "hardware": ["pyserial==3.5"],
     }

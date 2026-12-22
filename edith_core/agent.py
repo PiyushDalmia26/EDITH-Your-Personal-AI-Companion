@@ -27,7 +27,16 @@ MAX_STEPS = 25
 
 RISKY = re.compile(r"\b(submit|turn in|hand in|mark as done|send|post|reply|comment|delete|remove|unsubmit|unenrol|unenroll|"
                    r"leave|pay|buy|purchase|order|checkout|check out|confirm|share|publish|transfer|sign out|log out|"
-                   r"logout|archive|unsubscribe|accept|agree)\b", re.I)
+                   r"logout|archive|unsubscribe|accept|agree|continue|proceed|save|apply|subscribe|register|sign up|join|"
+                   r"allow|add to cart|bid|upload|bhejo|bhej do|bhejein|jama karo|jama karein|hatao|kharido|kharidein)\b"
+                   # no \b here: Hindi vowel signs don't count as word letters
+                   r"|भेज|जमा कर|हटा|मिटा|खरीद|ख़रीद|भुगतान|पुष्टि|स्वीकार|सहमत|साझा|सहेज|सेव|जारी रख|पोस्ट कर|सबमिट", re.I)
+# Buttons that only move around or show something. Any other button asks first, whatever language it's in.
+SAFE_CLICK = re.compile(r"(?:open |close |show |hide |main |navigation )?(?:menu|search|navigation|sidebar)|close|dismiss|"
+                        r"(?:go )?back|previous|(?:show|see|view|load) (?:more|less|all)|more|expand(?: all)?|"
+                        r"collapse(?: all)?|play|pause|mute|unmute|full ?screen", re.I)
+TEXT_INPUTS = ("text", "search", "email", "url", "tel", "number", "date", "time", "month", "week", "datetime-local",
+               "password")
 TRUSTED_SITES = ("google.com", "youtube.com", "gstatic.com", "googleusercontent.com", "wikipedia.org", "github.com")
 SEARCH_FIELD = re.compile(r"search|find|look up|query", re.I)
 SENSITIVE_FIELD = re.compile(r"(password|passwd|otp|one-time|verification code|cvv|cvc|card number|pin\b)", re.I)
@@ -67,7 +76,8 @@ SNAPSHOT_JS = r"""() => {
     id += 1; el.setAttribute('data-edith-id', String(id));
     out.push({id, tag, role: el.getAttribute('role') || '', type: (el.type || '').toLowerCase(), label,
               name: ((el.name || '') + ' ' + (el.autocomplete || '') + ' ' + (el.getAttribute('placeholder') || '')).trim(),
-              href: el.href ? String(el.href).slice(0, 120) : '', inView: r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw});
+              href: el.href ? String(el.href).slice(0, 120) : '',
+              expands: el.hasAttribute('aria-expanded'), inView: r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw});
     if (id >= 220) break;
   }
   const text = (document.body ? document.body.innerText : '').replace(/\n{2,}/g, '\n').slice(0, 2500);
@@ -266,7 +276,7 @@ class BrowserAgent:
         except Exception as e:
             return tasks.finish(task, "failed", str(e))
         history, repeats, bad_replies, tried = [], 0, 0, set()
-        last_action = None
+        last_action, declined = None, set()
         for step in range(1, MAX_STEPS + 1):
             if task["_cancel"].is_set():
                 return tasks.finish(task, "cancelled", "Stopped.")
@@ -282,8 +292,17 @@ class BrowserAgent:
                         pass
                 return tasks.finish(task, "failed", f"I lost the Chrome window ({str(e)[:120]}).")
             host = urlparse(snap["url"]).netloc
-            if host:
-                task.setdefault("_hosts", set()).add(host.lower())
+            if host and not self._trusted(task, snap["url"]):     # a link or redirect led somewhere new
+                ok = tasks.wait_for_user(task, "approve", f"The browser is now on {host}, which wasn't part of your request. "
+                                                          "Should I carry on there?")
+                if ok == "cancel" or ok != "yes" and host in declined:
+                    return tasks.finish(task, "cancelled", "Stopped.")
+                if ok != "yes":
+                    declined.add(host)
+                    self._leave_page(first=step == 1)
+                    history.append(f"the user said NO to using {host}, so I left it; stay on the sites you were already using")
+                    continue
+                self._allow(task, host)
             if host.startswith("accounts.google.") and "signin" in snap["url"] or "ServiceLogin" in snap["url"]:
                 if not self._signin_pause(task, snap["url"]):
                     return tasks.finish(task, "cancelled", "Stopped while waiting for you to sign in.")
@@ -357,10 +376,53 @@ class BrowserAgent:
         return True
 
     @staticmethod
+    def _site(host):
+        return host.lower().removeprefix("www.")
+
+    def _allow(self, task, host):
+        """Remember a site you said yes to, for this task only."""
+        task.setdefault("_hosts", set()).add(self._site(host))
+
+    def _leave_page(self, first=False):
+        """Get off a site you said no to: go back, close the tab it opened in, or start a new tab."""
+        try:
+            if not first:
+                if self.page.go_back(timeout=15000) is not None:
+                    return
+                if len(self.ctx.pages) > 1:
+                    self.page.close()
+                    return
+        except Exception:
+            pass
+        self.page = self.ctx.new_page()
+
+    def _click_question(self, task, el, page_url):
+        """What to ask before clicking this, or None if it only moves around the page or a site you're already using.
+        Returns (question, the new site it would open)."""
+        label = " ".join((el["label"] or el["name"] or el["tag"]).split())
+        here = urlparse(page_url).netloc
+        careful = f"Should I click “{label}” on {here}? It might submit, send or change something."
+        if RISKY.search(label):
+            return careful, None
+        href = el["href"]
+        # "#" links are really buttons: they stay on the page and run its code
+        same_page = "#" in href and href.split("#")[0] == page_url.split("#")[0][:120]
+        if el["tag"] == "a" and href.startswith(("http://", "https://")) and not same_page:
+            if self._trusted(task, href):
+                return None, None
+            host = urlparse(href).netloc
+            return f"Should I open {host}? The link “{label}” on {here} goes there, and it wasn't part of your request.", host
+        field = el["tag"] in ("textarea", "select") or el["tag"] == "input" and el["type"] in TEXT_INPUTS or \
+            el["role"] in ("searchbox", "combobox", "textbox")
+        if field or el["expands"] or el["tag"] == "summary" or el["role"] in ("tab", "treeitem") or SAFE_CLICK.fullmatch(label):
+            return None, None
+        return careful, None
+
+    @staticmethod
     def _trusted(task, url):
         host = urlparse(url).netloc.lower()
         extra = [h.strip().lower() for h in os.environ.get("EDITH_AGENT_TRUST", "").split(",") if h.strip()]
-        if host in task.get("_hosts", set()) or host in extra:
+        if host.removeprefix("www.") in task.get("_hosts", set()) or host in extra:
             return True
         if any(host == s or host.endswith("." + s) for s in TRUSTED_SITES):
             return True
@@ -412,7 +474,7 @@ class BrowserAgent:
                         return None
                     if ok != "yes":
                         return f"the user said NO to opening {host}; stay on the sites you were already using"
-                    task.setdefault("_hosts", set()).add(host.lower())
+                    self._allow(task, host)
                 tasks.step(task, f"Going to {urlparse(url).netloc}")
                 page.goto(url, timeout=25000)
                 page.wait_for_timeout(1200)
@@ -439,14 +501,16 @@ class BrowserAgent:
                 label = el["label"] or el["name"] or el["tag"]
                 loc = page.locator(f'[data-edith-id="{el_id}"]').first
                 if kind == "click":
-                    if RISKY.search(label):
-                        ok = tasks.wait_for_user(task, "approve", f"Should I click “{label}” on {urlparse(snap['url']).netloc}? "
-                                                                  "It might submit, send or change something.")
+                    question, new_host = self._click_question(task, el, snap["url"])
+                    if question:
+                        ok = tasks.wait_for_user(task, "approve", question)
                         if ok == "cancel":
                             tasks.finish(task, "cancelled", "Stopped.")
                             return None
                         if ok != "yes":
                             return f"the user said NO to clicking [{el_id}] \"{label}\"; don't click it, find another way or finish"
+                        if new_host:
+                            self._allow(task, new_host)
                     tasks.step(task, f"Clicking “{label[:60]}”")
                     before = len(self.ctx.pages)
                     loc.click(timeout=8000)
