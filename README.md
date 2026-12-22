@@ -3,7 +3,9 @@
 **A local-first personal AI companion for Windows, where small AI brains work as a team on your own laptop.**
 
 ![Version](https://img.shields.io/badge/version-2.7.0-22d3ee)
+
 https://github.com/user-attachments/assets/45f8a134-a2de-4432-a8ec-a771dde99cd8
+
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-3776ab)
 ![Runs on](https://img.shields.io/badge/AI-local%20via%20Ollama-111111)
