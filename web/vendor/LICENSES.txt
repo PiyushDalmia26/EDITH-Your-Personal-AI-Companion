@@ -1,0 +1,7 @@
+Bundled third-party libraries (all open source):
+- marked 18.4.2 (MIT) https://github.com/markedjs/marked
+- DOMPurify 3.5.1 (Apache-2.0 / MPL-2.0) https://github.com/cure53/DOMPurify
+- highlight.js 11.13.0 (BSD-3-Clause) https://github.com/highlightjs/highlight.js
+- Orbitron font (SIL Open Font License 1.1) https://fonts.google.com/specimen/Orbitron
+- Chakra Petch font (SIL Open Font License 1.1) https://fonts.google.com/specimen/Chakra+Petch
+- KaTeX 0.16.47 and its fonts (MIT) https://github.com/KaTeX/KaTeX (license in katex/LICENSE.txt)

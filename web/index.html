@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="edith-token" content="{{EDITH_TOKEN}}">
+<title>EDITH</title>
+<link rel="icon" href="/web/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/web/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14v10H10l-5 4z"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 4l13 6-6 2-2 6z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 18z"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 6h6a4 4 0 0 1 0 8h-4a4 4 0 0 0 0 8"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M16 6l3 3M14 8l2 2"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v10H9z"/><path d="M5 15V5h10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 15.8a5 5 0 0 1 6.4 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5.5l1.2 1.2L7.5 4.4M4 11.5l1.2 1.2 2.3-2.3M4 17.5l1.2 1.2 2.3-2.3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9.5l1.5 1.5L12 8.5M8 15h8"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell" id="shell">
+  <!-- ======================================================== top bar -->
+  <header class="topbar">
+    <div class="logo">
+      <span class="logo-ring" aria-hidden="true"><span></span></span>
+      <span class="logo-text"><b>EDITH</b><small>Command center</small></span>
+    </div>
+    <div class="sys-pill" id="sysPill"><span class="lbl">System status</span><span class="dot"></span><b id="sysState">Starting</b></div>
+    <div class="clock" aria-live="off"><span id="dateLine"></span><b id="timeLine"></b></div>
+    <div class="top-right">
+      <div class="focus-pill" id="focusPill" hidden>
+        <svg class="ic"><use href="#i-book"/></svg>
+        <span class="fp-text"><small id="focusPhase">Focus</small><b id="focusLeft">25:00</b></span>
+        <button type="button" id="focusStop" class="fp-stop" title="Stop the study session" aria-label="Stop the study session"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <label class="mode-pill" title="How EDITH chooses a brain">
+        <svg class="ic"><use href="#i-route"/></svg>
+        <span class="sr-only">Brain mode</span>
+        <select id="modeSelect">
+          <option value="auto">Auto: local first</option>
+          <option value="ollama">Local only (private)</option>
+          <option value="gemini">Gemini</option>
+          <option value="anthropic">Claude</option>
+          <option value="openai">ChatGPT</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <!-- ======================================================== navigation -->
+  <nav class="nav" aria-label="Sections">
+    <button class="nav-item active" data-view="dashboard" type="button"><svg class="ic"><use href="#i-grid"/></svg><span>Command center</span></button>
+    <button class="nav-item" data-view="chat" type="button"><svg class="ic"><use href="#i-chat"/></svg><span>Conversations</span><em class="badge" id="chatCount">0</em></button>
+    <button class="nav-item" data-view="brains" type="button"><svg class="ic"><use href="#i-brain"/></svg><span>Brains</span><em class="badge" id="brainCount">0</em></button>
+    <button class="nav-item" data-view="memory" type="button"><svg class="ic"><use href="#i-memory"/></svg><span>Memory</span></button>
+    <button class="nav-item" data-view="tasks" type="button"><svg class="ic"><use href="#i-tasks"/></svg><span>Tasks</span><em class="badge" id="taskCount">0</em></button>
+    <button class="nav-item web-hide" data-view="hardware" type="button"><svg class="ic"><use href="#i-board"/></svg><span>Hardware</span><em class="badge" id="hwCount" hidden>0</em></button>
+    <button class="nav-item" data-view="settings" type="button"><svg class="ic"><use href="#i-gear"/></svg><span>Voice &amp; control</span></button>
+    <div class="side-quick" aria-label="Quick actions">
+      <div class="sq-title">Quick actions</div>
+      <div class="sq-grid">
+        <button type="button" class="sq-btn web-hide" id="sqBrief" title="Today's briefing"><svg class="ic"><use href="#i-sun"/></svg><span>Briefing</span></button>
+        <button type="button" class="sq-btn web-hide" id="sqStudy" title="Start a study session"><svg class="ic"><use href="#i-book"/></svg><span id="sqStudyText">Study</span></button>
+        <button type="button" class="sq-btn web-hide" id="sqScreen" title="Explain my screen"><svg class="ic"><use href="#i-eye"/></svg><span>My screen</span></button>
+        <button type="button" class="sq-btn web-hide" id="sqTodo" title="Add a to-do"><svg class="ic"><use href="#i-list"/></svg><span>To-do</span></button>
+        <button type="button" class="sq-btn" id="sqFile" title="Read a file or PDF"><svg class="ic"><use href="#i-file"/></svg><span>Read file</span></button>
+        <button type="button" class="sq-btn" id="sqNew" title="New conversation"><svg class="ic"><use href="#i-plus"/></svg><span>New chat</span></button>
+      </div>
+    </div>
+    <div class="hotkey-card" id="hotkeyCard">
+      <button class="mic-orb" type="button" id="micOrb" aria-label="Talk to EDITH"><svg class="ic"><use href="#i-mic"/></svg></button>
+      <b id="voiceLine">Voice</b>
+      <small id="hotkeyLine">Press Ctrl + Alt + Space anywhere</small>
+    </div>
+    <div class="privacy-card" id="privacyCard">
+      <div class="panel-title">Privacy</div>
+      <div class="privacy-ring"><svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="32"/><circle class="val" id="privacyArc" cx="40" cy="40" r="32"/></svg><b id="privacyPct">-</b></div>
+      <p id="privacyText">Answers given on this laptop</p>
+    </div>
+  </nav>
+
+  <!-- ======================================================== views -->
+  <main class="views">
+    <!-- Command center -->
+    <section class="view view-dashboard active" id="view-dashboard" aria-label="Command center">
+      <div class="dash">
+        <div class="panel p-core-list">
+          <div class="panel-head"><span class="panel-title">Core systems</span></div>
+          <div class="sys-list" id="sysList"></div>
+        </div>
+
+        <div class="panel p-core">
+          <canvas id="coreCanvas" aria-hidden="true"></canvas>
+          <div class="core-label">
+            <h1>EDITH</h1>
+            <p>AI core</p>
+            <span id="coreVersion">v1.0.0</span>
+          </div>
+          <div class="core-status" id="coreStatus">Starting up</div>
+        </div>
+
+        <div class="panel p-feed">
+          <div class="panel-head"><span class="panel-title">Activity feed</span><span class="live-tag">Live</span></div>
+          <div class="brief-card web-hide" id="briefCard" hidden>
+            <div class="brief-head"><b>Today's briefing</b>
+              <span class="brief-acts"><button type="button" class="icon-btn" id="briefSpeak" title="Read it aloud" aria-label="Read the briefing aloud"><svg class="ic"><use href="#i-speaker"/></svg></button><button type="button" class="icon-btn" id="briefClose" title="Dismiss" aria-label="Dismiss the briefing"><svg class="ic"><use href="#i-x"/></svg></button></span></div>
+            <p id="briefText"></p>
+          </div>
+          <ul class="feed" id="feed"></ul>
+        </div>
+
+        <div class="panel p-brains">
+          <div class="panel-head"><span class="panel-title">Brain status</span><span class="head-note" id="brainNote"></span></div>
+          <div class="brain-grid" id="brainGrid"></div>
+          <button class="panel-link" type="button" data-goto="brains">Manage brains <svg class="ic"><use href="#i-chev"/></svg></button>
+        </div>
+
+        <div class="panel p-monitor">
+          <div class="panel-head"><span class="panel-title">System monitor</span></div>
+          <div class="gauges" id="gauges"></div>
+          <p class="fine gauge-note" id="diskNote"></p>
+        </div>
+
+        <div class="panel p-tasks">
+          <div class="panel-head"><span class="panel-title">Today</span><span class="head-note" id="taskNote"></span></div>
+          <div class="task-mini" id="taskMini"></div>
+          <button class="panel-link" type="button" data-goto="tasks">To-dos, study and tasks <svg class="ic"><use href="#i-chev"/></svg></button>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Conversations -->
+    <section class="view view-chat" id="view-chat" aria-label="Conversations">
+      <div class="chat-layout">
+        <div class="panel p-chatlist">
+          <div class="panel-head"><span class="panel-title">Conversations</span>
+            <button class="icon-btn" type="button" id="newChatBtn" title="New conversation" aria-label="New conversation"><svg class="ic"><use href="#i-plus"/></svg></button>
+          </div>
+          <div class="chat-list" id="chatList"></div>
+        </div>
+        <div class="panel p-chat">
+          <div class="chat-head">
+            <span class="mini-core" id="miniCore" aria-hidden="true"></span>
+            <div class="chat-title"><b id="chatTitle">New conversation</b><small id="routeLine"></small></div>
+            <label class="model-pick"><span id="modelLabel">Local model</span>
+              <select id="modelSelect"></select>
+            </label>
+          </div>
+          <div class="messages" id="messages" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Brains -->
+    <section class="view view-brains" id="view-brains" aria-label="Brains">
+      <div class="cols">
+        <div class="panel span-2 web-only">
+          <div class="panel-head"><span class="panel-title">Website demo</span></div>
+          <p>In this website version, EDITH's brain is Claude, running through claude.ai. Your chats are saved in this browser only.</p>
+          <p class="fine">The desktop versions run a private AI model on your own laptop: <b>EDITH Hybrid</b> (local first, cloud backup) and <b>EDITH Local</b> (never uses the cloud). They can also open your apps, control volume, take screenshots and work in Chrome for you.</p>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">How EDITH thinks</span></div>
+          <div class="mode-cards" id="modeCards"></div>
+          <div class="form-row cloud-only">
+            <label class="field"><span>Backup brain for things the local model can't do</span>
+              <select id="backupSelect" class="select">
+                <option value="">First connected (Gemini, then Claude, then ChatGPT)</option>
+                <option value="gemini">Gemini</option>
+                <option value="anthropic">Claude</option>
+                <option value="openai">ChatGPT</option>
+              </select>
+            </label>
+          </div>
+          <label class="check cloud-only"><input type="checkbox" id="confirmCloud"> Ask me before sending anything to a cloud brain</label>
+          <p class="fine cloud-only">EDITH hands a question over when the local model can't see an image, the files are too long for its memory, Ollama isn't running, or the local model says the task is beyond it. You can also press "Ask the backup" under any local answer.</p>
+        </div>
+        <div class="panel cloud-only web-hide">
+          <div class="panel-head"><span class="panel-title">Cloud brains</span></div>
+          <p class="fine">These run on their companies' servers, so messages sent to them leave your laptop. Keys are saved in Windows Credential Manager.</p>
+          <div class="key-rows" id="keyRows"></div>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">Weather</span><span class="head-note" id="weatherNote"></span></div>
+          <p class="fine">Optional. Uses a free OpenWeather key. Only your city name is sent to OpenWeather, and only when EDITH checks the weather.</p>
+          <div class="key-row"><span class="name">OpenWeather</span><div class="mid"><span class="state" id="owState">Not linked</span></div><div class="acts" id="owActs"></div></div>
+          <div class="form-row">
+            <label class="field"><span>Home city</span><input type="text" id="cityInput" placeholder="e.g. Pune, IN" spellcheck="false"></label>
+            <label class="field" style="max-width:150px"><span>Units</span><select id="unitsSelect" class="select"><option value="metric">°C, km/h</option><option value="imperial">°F, mph</option></select></label>
+          </div>
+          <div class="row-btns"><button class="btn" type="button" id="citySave">Save city</button></div>
+        </div>
+        <div class="panel span-2 web-hide">
+          <div class="panel-head"><span class="panel-title">Local brain</span><span class="head-note" id="ollamaNote"></span></div>
+          <div class="local-grid">
+            <div>
+              <div class="model-rows" id="installedModels"></div>
+              <div class="job-box" id="jobBox" hidden>
+                <div class="job-head"><b>Auto: which model does which job</b><small id="jobNote"></small></div>
+                <div class="job-rows" id="jobRows"></div>
+              </div>
+              <div class="model-choices" id="modelChoices"></div>
+              <div class="pull-row">
+                <label class="field grow"><span>Download any Ollama model by name</span>
+                  <input type="text" id="pullInput" placeholder="e.g. qwen3:8b" spellcheck="false"></label>
+                <button class="btn" type="button" id="pullBtn">Download</button>
+              </div>
+              <div class="pull-progress" id="pullProgress" hidden><div class="bar"><span></span></div><p class="fine"></p></div>
+            </div>
+            <div class="tuning">
+              <label class="field"><span>Creativity (temperature): <b id="tempValue"></b></span>
+                <input type="range" id="tempInput" min="0" max="1.5" step="0.1"></label>
+              <label class="field"><span>Memory size (context length)</span>
+                <select id="ctxInput" class="select">
+                  <option value="4096">4,096 tokens (lightest)</option>
+                  <option value="8192">8,192 tokens (recommended)</option>
+                  <option value="16384">16,384 tokens (long files)</option>
+                  <option value="32768">32,768 tokens (needs lots of RAM)</option>
+                </select></label>
+              <label class="field"><span>Thinking limit</span>
+                <select id="thinkLimit" class="select">
+                  <option value="60">Ask me after 1 minute of thinking</option>
+                  <option value="120">Ask me after 2 minutes</option>
+                  <option value="180">Ask me after 3 minutes (recommended)</option>
+                  <option value="300">Ask me after 5 minutes</option>
+                  <option value="600">Ask me after 10 minutes</option>
+                  <option value="0">Never: let her think as long as she wants</option>
+                </select></label>
+              <label class="check"><input type="checkbox" id="gpuInput"> Use the Intel Arc graphics <span class="fine">(turn off if Ollama crashes)</span></label>
+              <label class="check"><input type="checkbox" id="oneBrain"> One brain in memory at a time <span class="fine">(saves RAM: when one brain hands over to another, the first is unloaded. Switching takes a few seconds longer)</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Memory -->
+    <section class="view view-memory" id="view-memory" aria-label="Memory">
+      <div class="cols">
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">About you</span></div>
+          <p class="fine">One fact per line. Say “remember this” after telling me something, “forget …” to remove one, or edit here.</p>
+          <textarea id="aboutInput" class="area" rows="8" placeholder="Nothing saved yet."></textarea>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">EDITH's personality</span><button class="link-btn" type="button" id="personaReset">Restore the default</button></div>
+          <textarea id="personaInput" class="area" rows="8"></textarea>
+        </div>
+        <div class="panel span-2 recall-row">
+          <div class="panel-head"><span class="panel-title">Memory across chats</span></div>
+          <label class="field"><span>Use what you said in my other chats</span>
+            <select id="chatRecall" class="select">
+              <option value="local">Yes, with local brains only (private)</option>
+              <option value="all">Yes, with every brain (cloud too)</option>
+              <option value="off">No</option>
+            </select></label>
+        </div>
+        <div class="panel span-2">
+          <div class="panel-head"><span class="panel-title">Phrases you've taught me</span></div>
+          <form class="learn-form" id="learnForm" autocomplete="off">
+            <input type="text" id="learnSay" spellcheck="false" maxlength="60" placeholder="When I say…" aria-label="When I say">
+            <span class="arrow" aria-hidden="true">→</span>
+            <input type="text" id="learnMeans" spellcheck="false" maxlength="120" placeholder="do this" aria-label="Do this">
+            <button class="btn btn-primary" type="submit">Teach</button>
+          </form>
+          <ul class="learned-list" id="learnedList"></ul>
+        </div>
+        <div class="panel span-2">
+          <div class="panel-head"><span class="panel-title">Memory insights</span></div>
+          <div class="mem-stats wide" id="memStats"></div>
+        </div>
+        <div class="panel span-2 save-row">
+          <p class="fine" id="memoryNote">Chats are saved in the "data" folder next to EDITH.</p>
+          <button class="btn btn-primary" type="button" id="memorySave">Save memory</button>
+        </div>
+      </div>
+    </section>
+    <!-- Tasks -->
+    <section class="view view-tasks" id="view-tasks" aria-label="Tasks">
+      <div class="cols">
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">To-do list</span><button class="link-btn" type="button" id="todoClear" hidden>Clear finished</button></div>
+          <form class="todo-add" id="todoForm" autocomplete="off">
+            <label class="sr-only" for="todoInput">New to-do</label>
+            <input type="text" id="todoInput" maxlength="160" placeholder="Add something to do" spellcheck="true">
+            <button class="btn btn-primary" type="submit">Add</button>
+          </form>
+          <div class="todo-list" id="todoList"></div>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">Study sessions</span><span class="head-note" id="studyNote"></span></div>
+          <div class="study-now" id="studyNow"></div>
+          <div class="study-stats" id="studyStats"></div>
+          <div class="study-bars" id="studyBars" aria-label="Minutes studied, last 7 days"></div>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">Timers and alarms</span></div>
+          <div class="dev-rows" id="alarmList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">Chrome tasks</span></div>
+          <div class="task-list" id="taskList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hardware -->
+    <section class="view view-hardware" id="view-hardware" aria-label="Hardware">
+      <div class="cols">
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">Connection</span><span class="status-chip" id="hwChip">Off</span></div>
+          <div class="seg" id="hwConn" role="radiogroup" aria-label="How EDITH reaches your board">
+            <button type="button" role="radio" data-conn="off">Off</button>
+            <button type="button" role="radio" data-conn="usb">USB cable</button>
+            <button type="button" role="radio" data-conn="wifi">Wi-Fi</button>
+            <button type="button" role="radio" data-conn="demo">Demo, no board</button>
+          </div>
+          <div id="hwUsb" class="hw-sub" hidden>
+            <div class="form-row">
+              <label class="field"><span>Board's USB port</span><select id="hwPort" class="select"></select></label>
+              <button class="btn" type="button" id="hwScan" style="align-self:flex-end">Find my board</button>
+            </div>
+            <p class="fine" id="hwUsbNote">Plug the board in with a data USB cable. Close the Arduino IDE's Serial Monitor first: it blocks the port.</p>
+          </div>
+          <div id="hwWifi" class="hw-sub" hidden>
+            <label class="field"><span>Board's address on your Wi-Fi</span><input type="text" id="hwHost" placeholder="e.g. 192.168.1.50 or edith-board.local" spellcheck="false"></label>
+            <div class="hw-key"><span>Board key</span><code id="hwKey"></code><button class="link-btn" type="button" id="hwNewKey">Make a new key</button></div>
+            <p class="fine">The board shows its address in the Serial Monitor when it joins your Wi-Fi. The key stops other people on the same Wi-Fi from controlling it. It's already in the board code you save below.</p>
+          </div>
+          <p class="fine" id="hwDemoNote" hidden>Demo mode pretends there's a board, so you can try every command and button without hardware.</p>
+          <div class="row-btns"><button class="btn btn-primary" type="button" id="hwTest">Test connection</button><button class="btn" type="button" id="hwSketch">Save board code</button></div>
+          <p class="fine" id="hwResult" aria-live="polite"></p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">Devices</span><button class="link-btn" type="button" id="hwAdd">Add a device</button></div>
+          <div class="dev-rows" id="hwDevices"></div>
+          <form class="dev-form" id="hwForm" hidden>
+            <div class="form-row">
+              <label class="field"><span>Name you'll say</span><input type="text" id="dfName" placeholder="e.g. lamp" maxlength="30" spellcheck="false"></label>
+              <label class="field"><span>What is it</span><select id="dfType" class="select">
+                <option value="switch">Switch (LED or relay: on/off)</option><option value="dimmer">Dimmable light (brightness)</option>
+                <option value="servo">Servo motor (angle)</option><option value="sensor">Sensor (read a value)</option></select></label>
+            </div>
+            <div class="form-row">
+              <label class="field"><span id="dfPinLabel">Pin</span><input type="text" id="dfPin" placeholder="e.g. 13, D4 or A0" maxlength="6" spellcheck="false"></label>
+              <label class="field df-sensor"><span>Sensor</span><select id="dfSensor" class="select">
+                <option value="dht11">DHT11 (temperature + humidity)</option><option value="dht22">DHT22 (temperature + humidity)</option>
+                <option value="lm35">LM35 (temperature)</option><option value="ultrasonic">HC-SR04 (distance)</option><option value="analog">Other analog (light, soil, knob)</option></select></label>
+              <label class="field df-echo"><span>Echo pin</span><input type="text" id="dfPin2" placeholder="e.g. 11" maxlength="6" spellcheck="false"></label>
+              <label class="field df-servo"><span>Open angle</span><input type="text" id="dfOpen" inputmode="numeric" maxlength="3" value="90"></label>
+              <label class="field df-servo"><span>Closed angle</span><input type="text" id="dfClose" inputmode="numeric" maxlength="3" value="0"></label>
+            </div>
+            <label class="check df-switch"><input type="checkbox" id="dfLow"> It switches on with LOW <span class="fine">(true for most blue relay modules)</span></label>
+            <label class="field"><span>Other names <span class="fine">(optional, comma-separated)</span></span><input type="text" id="dfAliases" placeholder="e.g. desk light, batti" maxlength="80" spellcheck="false"></label>
+            <div class="row-btns"><button class="btn btn-primary" type="submit" id="dfSave">Save device</button><button class="btn" type="button" id="dfCancel">Cancel</button></div>
+          </form>
+        </div>
+        <div class="panel span-2">
+          <div class="panel-head"><span class="panel-title">Wiring and safety</span></div>
+          <div class="wiring">
+            <div><b>LED</b><span>Long leg to the pin through a 220 Ω resistor, short leg to GND.</span></div>
+            <div><b>Relay module</b><span>VCC to 5V, GND to GND, IN to the pin. If it turns on when it should be off, tick “switches on with LOW”.</span></div>
+            <div><b>Servo</b><span>Brown to GND, red to 5V, orange to the pin. Give bigger servos their own 5V supply.</span></div>
+            <div><b>DHT11 / DHT22</b><span>+ to 5V (3.3V on ESP), − to GND, out to the pin. Set USE_DHT to 1 in the board code.</span></div>
+            <div><b>HC-SR04</b><span>VCC to 5V, GND to GND, Trig and Echo to two pins. On an ESP, put a voltage divider on Echo.</span></div>
+            <div><b>Brightness</b><span>Dimmable lights need a PWM pin: 3, 5, 6, 9, 10 or 11 on an Uno. A servo stops PWM on pins 9 and 10.</span></div>
+          </div>
+          <p class="hw-warn"><svg class="ic"><use href="#i-warn"/></svg><span><b>Never wire 230 V mains yourself.</b> It can kill. Use low-voltage things for projects (LEDs, 5 V fans, USB lamps), or a ready-made, certified smart plug.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Voice & control -->
+    <section class="view view-settings" id="view-settings" aria-label="Voice and control">
+      <div class="cols">
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">EDITH's voice</span></div>
+          <label class="check"><input type="checkbox" id="voiceReplies"> Read answers aloud when I talk to EDITH</label>
+          <div class="form-row">
+            <label class="field"><span>Voice</span><select id="voiceSelect" class="select"></select></label>
+            <button class="btn" type="button" id="voicePreview" style="align-self:flex-end">Preview</button>
+          </div>
+          <label class="field"><span>Speaking speed: <b id="speedValue"></b></span><input type="range" id="speedInput" min="0.8" max="1.3" step="0.05"></label>
+          <label class="check web-hide"><input type="checkbox" id="voiceEffect"> Subtle digital tone</label>
+          <label class="check"><input type="checkbox" id="readFull"> Read whole answers <span class="fine">(otherwise the first few sentences)</span></label>
+          <p class="fine web-hide">EDITH's voice is an original blend made from an open voice model. It runs on this laptop.</p>
+          <p class="fine web-only">In the website version, EDITH speaks with Claude's voices and listens through your browser's dictation.</p>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">Listening</span></div>
+          <label class="field"><span>Shortcut key (works even when EDITH is hidden)</span>
+            <select id="hotkeySelect" class="select"><option value="ctrl+alt+space">Ctrl + Alt + Space</option><option value="ctrl+shift+space">Ctrl + Shift + Space</option><option value="ctrl+alt+e">Ctrl + Alt + E</option></select></label>
+          <label class="field"><span>Speech recognition</span>
+            <select id="sttSelect" class="select"><option value="tiny.en">Fastest (tiny, 75 MB)</option><option value="base.en">Balanced (base, 145 MB)</option><option value="small.en">Most accurate (small, 480 MB)</option><option value="base">Hindi + English, balanced (base, 145 MB)</option><option value="small">Hindi + English, most accurate (small, 480 MB)</option></select></label>
+          <label class="check"><input type="checkbox" id="wakeWord"> Listen for “Hey EDITH” <span class="fine">(experimental, uses a little CPU all the time)</span></label>
+          <label class="check"><input type="checkbox" id="closeTray"> Keep running in the tray when I close the window</label>
+          <div class="row-btns"><button class="btn" type="button" id="startupBtn">Start with Windows</button><button class="btn" type="button" id="shortcutBtn">Add desktop shortcut</button></div>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">PC &amp; Chrome control</span></div>
+          <label class="check long"><input type="checkbox" id="pcControl"> Let EDITH carry out commands (open and close apps, folders and sites, volume, brightness, screenshots, timers, finding files, reading the screen and clipboard when you ask)</label>
+          <label class="check long"><input type="checkbox" id="aiCommands"> Understand my own wording for commands with a local brain (when she doesn't recognise a request, a small local model turns it into one of her commands; she asks first before anything hard to undo)</label>
+          <label class="check long"><input type="checkbox" id="chromeTasks"> Let EDITH do tasks in Chrome (she clicks through sites like Google Classroom for you, and asks before anything risky)</label>
+          <label class="field" id="agentBrainField"><span>Brain for Chrome tasks</span>
+            <select id="agentBrain" class="select"><option value="auto">Backup cloud brain if connected (best), else local</option><option value="local">Always the local brain (private, less reliable)</option></select></label>
+          <button class="btn" type="button" id="signinBtn">Sign in to Google in EDITH's Chrome</button>
+          <p class="fine">EDITH never types passwords. Sign in yourself once in the window that opens, then close it. EDITH's Chrome profile is separate from your everyday Chrome.</p>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">Daily helpers</span></div>
+          <label class="field"><span>Briefing when EDITH opens</span>
+            <select id="briefingWhen" class="select"><option value="start">Every time EDITH starts</option><option value="day">Only the first time each day</option><option value="off">Off</option></select></label>
+          <label class="check long"><input type="checkbox" id="batteryAlerts"> Warn me when the battery is low (at 20% and 10%)</label>
+          <label class="field"><span>Study session length</span>
+            <select id="focusMinutes" class="select"><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="25">25 minutes (classic Pomodoro)</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="50">50 minutes</option><option value="60">1 hour</option><option value="90">90 minutes</option></select></label>
+          <p class="fine">Breaks are 5 minutes, or 10 after sessions of 50 minutes or more.</p>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">Alarm sounds</span></div>
+          <div class="tone-row">
+            <label class="field"><span>Alarms and wake-ups</span>
+              <select id="alarmTone" class="select"></select></label>
+            <button type="button" class="btn" id="alarmToneTest"><svg class="ic"><use href="#i-speaker"/></svg>Test</button>
+          </div>
+          <div class="tone-row">
+            <label class="field"><span>Timers and reminders</span>
+              <select id="reminderTone" class="select"></select></label>
+            <button type="button" class="btn" id="reminderToneTest"><svg class="ic"><use href="#i-speaker"/></svg>Test</button>
+          </div>
+          <input type="file" id="toneFile" accept=".mp3,.wav,audio/mpeg,audio/wav" hidden>
+          <p class="fine">Alarms ring for up to a minute, until you stop or snooze them. Timers and reminders play their sound once. Then EDITH says what it was for. Your own sound can be any MP3 or WAV song up to 15 MB.</p>
+        </div>
+        <div class="panel web-hide">
+          <div class="panel-head"><span class="panel-title">Components</span></div>
+          <div class="comp-rows" id="compRows"></div>
+          <pre class="install-log" id="installLog" hidden></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================== bottom bar -->
+  <footer class="bottombar">
+    <div class="tiny-stat net-stat"><svg class="ic"><use href="#i-wifi"/></svg><span><small>Network</small><b id="netState">-</b></span></div>
+    <div class="tiny-stat weather-stat" id="weatherStat" hidden><svg class="ic"><use href="#i-sun"/></svg><span><small id="weatherCity">Weather</small><b id="weatherTemp">-</b></span></div>
+    <div class="tiny-stat brain-stat"><svg class="ic"><use href="#i-chip"/></svg><span><small>Brain</small><b id="brainState">-</b></span></div>
+    <form class="talk" id="composer" autocomplete="off">
+      <div class="attachments" id="attachments"></div>
+      <div class="talk-bar" id="talkBar">
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <button class="icon-btn" id="attachBtn" type="button" aria-label="Attach files" title="Attach files, PDFs or images"><svg class="ic"><use href="#i-clip"/></svg></button>
+        <input type="file" id="fileInput" multiple hidden>
+        <button class="icon-btn mic-btn" id="micBtn" type="button" aria-label="Talk by voice" title="Talk by voice"><svg class="ic"><use href="#i-mic"/></svg></button>
+        <label class="sr-only" for="input">Message</label>
+        <textarea id="input" rows="1" placeholder="Talk to EDITH"></textarea>
+        <button class="send-btn" id="sendBtn" type="submit" aria-label="Send"><svg class="ic i-send"><use href="#i-send"/></svg><svg class="ic i-stop"><use href="#i-stop"/></svg></button>
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </div>
+    </form>
+    <button class="tiny-stat right voice-toggle" type="button" id="voiceToggle" title="Read answers aloud"><svg class="ic"><use href="#i-speaker" id="voiceIcon"/></svg><span><small>Voice replies</small><b id="voiceState">-</b></span></button>
+    <div class="tiny-stat data-stat"><svg class="ic"><use href="#i-shield"/></svg><span><small>Data</small><b id="dataState">-</b></span></div>
+  </footer>
+</div>
+
+<div class="drop-overlay" id="dropOverlay" hidden><div>Drop files for EDITH to read</div></div>
+<div class="ring-banner web-hide" id="ringBanner" role="alertdialog" aria-live="assertive" aria-label="Alarm" hidden>
+  <span class="ring-icon"><svg class="ic"><use href="#i-clock"/></svg></span>
+  <div class="ring-text"><b id="ringTitle">Alarm</b><span id="ringLine"></span></div>
+  <button type="button" class="btn" id="ringSnooze">Snooze 5 min</button>
+  <button type="button" class="btn btn-primary" id="ringStop">Stop</button>
+</div>
+<div class="toast" id="toast" role="alert" hidden></div>
+
+<dialog class="dialog" id="keyDialog">
+  <form method="dialog" class="dialog-body" id="keyForm">
+    <h2 id="keyTitle">Connect</h2>
+    <p id="keyIntro"></p>
+    <ol class="key-steps" id="keySteps"></ol>
+    <label class="field"><span>API key</span>
+      <input type="password" id="keyInput" spellcheck="false" autocomplete="off" placeholder="Paste your key here"></label>
+    <p class="fine" id="keyNote"></p>
+    <p class="form-error" id="keyError" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" type="button" id="keyCancel">Not now</button>
+      <button class="btn btn-primary" type="submit" id="keySave">Save and connect</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/web/vendor/marked.js"></script>
+<script src="/web/vendor/purify.min.js"></script>
+<script src="/web/vendor/highlight.min.js"></script>
+<script src="/web/vendor/katex/katex.min.js"></script>
+<script src="/web/core.js"></script>
+<script src="/web/app.js"></script>
+</body>
+</html>
