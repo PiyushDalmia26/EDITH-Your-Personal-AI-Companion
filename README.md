@@ -537,7 +537,7 @@ Ollama keeps running on its own; quit it from its llama icon in the same place i
 
 ## Safety and privacy
 
-- **Your API keys** are stored in Windows Credential Manager, not in a text file. They're only ever sent over encrypted HTTPS to the official Google, Anthropic, OpenAI or OpenWeather address, and EDITH's window never even sees them.
+- **Your API keys** are stored in Windows Credential Manager. If that isn't available, they're saved in a local file (`data/keys.json`) instead, so never share your `data` folder. They're only ever sent over encrypted HTTPS to the official Google, Anthropic, OpenAI or OpenWeather address, and once a key is saved, EDITH's window only gets its last 4 characters.
 - **EDITH's engine** only listens inside your laptop. Every request needs a secret that changes each time EDITH starts. Websites you visit can't talk to it, frame it or trick you into clicking it.
 - **AI replies can't run commands.** Only what you type or say can. Text inside files or web pages is treated as information, never as instructions.
 - **Your screen, clipboard and files are read only when you ask**, one request at a time, and only what you asked
@@ -585,7 +585,7 @@ What you should do too: give each cloud key a monthly spending limit on its prov
 - Screenshots: `Pictures\EDITH Screenshots`.
 - Timers and alarms: `data\alarms.json`. Board code you saved: `Documents\Arduino\EDITH_Board`.
 - To-do list: `data\todos.json`. Study log: `data\study.json`. Alarm sounds (and your own song): `data\tones`. Taught phrases: `data\learned.json`.
-- API keys: Windows Credential Manager, under "EDITH Assistant".
+- API keys: Windows Credential Manager, under "EDITH Assistant" (or `data/keys.json` if that isn't available).
 
 ## Project structure
 
