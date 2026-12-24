@@ -741,11 +741,14 @@ function renderBrains() {
 
   $('#tempInput').value = state.settings.temperature;
   $('#tempValue').textContent = Number(state.settings.temperature).toFixed(1);
-  $('#thinkLimit').value = String(state.settings.think_limit ?? 180);
+  $('#thinkLimit').value = String(state.settings.think_limit ?? 600);
+  $('#autoAnswer').checked = state.settings.auto_answer !== false;
   $('#ctxInput').value = String(state.settings.context_length);
   if (!$('#ctxInput').value) $('#ctxInput').value = '8192';
   $('#gpuInput').checked = state.settings.use_gpu;
   $('#oneBrain').checked = state.settings.one_brain !== false;
+  $('#hinglishCloud').checked = !!state.settings.hinglish_cloud;
+  $('#picturesCloud').checked = !!state.settings.pictures_cloud;
   renderWeatherPanel();
   renderLocalModels();
 }
@@ -1102,7 +1105,7 @@ function thinkLimitNotice(m, redraw) {
   const keep = el('button', { class: 'btn', type: 'button', text: 'Keep thinking' });
   keep.onclick = () => {
     m.limitAsked = false;
-    m.limitAt = Date.now() - m.thinkStart + (state.settings?.think_limit || 180) * 1000;   // ask again after another round
+    m.limitAt = Date.now() - m.thinkStart + (state.settings?.think_limit || 600) * 1000;   // ask again after another round
     box.remove();
   };
   row.append(keep);
@@ -1235,8 +1238,15 @@ function fillAssistant(node, m, final) {
           onclick: () => answerNow(m, () => fillAssistant(node, m, final)) })));
     }
     if (m.settled) {
+      const most = m.settled.answer ? ` Her thinking reached ${m.settled.answer} most often, so her answer ends on that.` : '';
       body.append(el('div', { class: 'handoff note-line' }, icon('check'), m.settled.by === 'you'
-        ? 'You asked her to answer now: she writes it from what she worked out.'
+        ? `You asked her to answer now: she writes it from what she worked out.${most}`
+        : m.settled.by === 'time'
+        ? `She reached the longest thinking you set, so EDITH asked her to write her answer from what she worked out.${most}`
+        : m.settled.by === 'loop'
+        ? `She was going over the same steps again, so EDITH stopped her and asked her to write her answer from what she worked out.${most}`
+        : m.settled.by === 'code'
+        ? 'She had written the code and was only re-checking it, so EDITH stopped the re-checking and asked her to write it up.'
         : `She kept arriving at ${m.settled.answer || 'the same answer'} and checking it again, so EDITH stopped the re-checking and asked her to write it up.`));
     }
     if (det.open) {
@@ -1267,6 +1277,7 @@ function fillAssistant(node, m, final) {
     body.append(el('div', { class: 'msg-error' }, el('span', { text: m.error }),
       el('button', { type: 'button', class: 'btn', text: 'Try again', onclick: () => rerunLast({}) })));
   }
+  if (m.speed && final) body.append(el('div', { class: 'handoff note-line speed-line' }, icon('clock'), `Time: ${m.speed}`));
   if (final && (answer.trim() || m.provider)) {
     const pname = PROVIDERS[m.provider]?.short || '';
     const who = el('span', { class: 'who' + (cloud && m.provider !== 'edith' ? ' cloud' : ''), text: m.provider === 'edith' ? 'EDITH · command' : `${pname}${m.model ? ' · ' + m.model : ''}${m.job ? ' · auto: ' + (JOB_SHORT[m.job] || m.job) : ''}${m.read?.model && m.read.model !== m.model ? ` · picture read by ${m.read.model}` : ''}` });
@@ -1352,8 +1363,9 @@ async function runAssistant(opts) {
   const ctrl = new AbortController();
   state.streaming = { ctrl, msg };
   const limitWatch = setInterval(() => {
-    const limit = state.settings?.think_limit ?? 180;
-    if (!limit || !msg.thinkStart || msg.thinkEnd || (msg.content || '').trim() || msg.limitAsked) return;
+    const limit = state.settings?.think_limit ?? 600;
+    if (!limit || !msg.thinkStart || msg.thinkEnd || (msg.content || '').trim() || msg.limitAsked || msg.settled) return;
+    if (msg.provider === 'ollama' && state.settings?.auto_answer !== false) return;   // EDITH answers by herself at the limit
     if (Date.now() - msg.thinkStart >= (msg.limitAt || limit * 1000)) { msg.limitAsked = true; schedule(); }
   }, 1000);
   const speak = opts.spoken && state.settings.voice_replies && state.voice?.can_speak;
@@ -1386,7 +1398,8 @@ async function runAssistant(opts) {
 
   const history = chat.messages.slice(0, -1)
     .filter((x) => !(x.role === 'assistant' && !(x.content || '').trim()))
-    .map((x) => ({ role: x.role, content: x.role === 'assistant' ? splitThink(x.content).answer : x.content, images: x.images || [] }));
+    .map((x) => ({ role: x.role, content: x.role === 'assistant' ? splitThink(x.content).answer : x.content, images: x.images || [],
+                   app: x.role === 'assistant' && x.provider === 'edith' }));
 
   try {
     const res = await api('/api/chat', { method: 'POST', signal: ctrl.signal,
@@ -1431,6 +1444,7 @@ async function runAssistant(opts) {
         msg.content = (msg.thinking || '') + msg.content; msg.thinking = ''; msg.thinkStart = null; schedule();
       }
       else if (ev.type === 'thinking') { if (!msg.thinkStart) msg.thinkStart = Date.now(); msg.thinking += ev.text; schedule(); }
+      else if (ev.type === 'speed') { msg.speed = ev.text; schedule(); }
       else if (ev.type === 'settled') {       // she kept re-checking the same answer (or you said "Answer now"): she writes it now
         msg.settled = { by: ev.by, answer: ev.answer || '' };
         msg.thinkEnd = Date.now(); msg.limitAsked = false;
@@ -1605,8 +1619,11 @@ function bindEvents() {
   $('#tempInput').onchange = () => saveSettings({ temperature: parseFloat($('#tempInput').value) });
   $('#ctxInput').onchange = () => saveSettings({ context_length: parseInt($('#ctxInput').value, 10) });
   $('#thinkLimit').onchange = () => saveSettings({ think_limit: parseInt($('#thinkLimit').value, 10) });
+  $('#autoAnswer').onchange = () => saveSettings({ auto_answer: $('#autoAnswer').checked });
   $('#gpuInput').onchange = () => saveSettings({ use_gpu: $('#gpuInput').checked });
   $('#oneBrain').onchange = () => saveSettings({ one_brain: $('#oneBrain').checked });
+  $('#hinglishCloud').onchange = () => saveSettings({ hinglish_cloud: $('#hinglishCloud').checked });
+  $('#picturesCloud').onchange = () => saveSettings({ pictures_cloud: $('#picturesCloud').checked });
   $('#pullBtn').onclick = () => pullModel($('#pullInput').value);
   $('#pullInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pullModel($('#pullInput').value); } });
 

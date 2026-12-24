@@ -14,7 +14,9 @@ import threading
 import time
 import urllib.parse
 
-from . import actions, learning, localpick, providers
+import difflib
+
+from . import actions, hindi, learning, localpick, providers
 
 MARK = "into ONE command that EDITH understands"          # the mock Ollama in the tests recognises this prompt
 
@@ -126,6 +128,22 @@ def ask_text(said, earlier):
     return f"Earlier in this chat:\n{earlier}\n\nNow the user says: {said}" if earlier else said
 
 
+# Things you ask EDITH herself to do are chat, not PC commands: "motivate kar do", "roast me", "joke sunao".
+# Asking her to tell or write something: a recipe, a meaning, a list of ideas. Never a command, whatever words it has.
+_INFO_ASK = re.compile(
+    r"\b(?:recipes?|dish|dishes|khana|nashta|breakfast|lunch|dinner|tarika|tareeka|vidhi|banate|banaye|banaen|banau|"
+    r"banana|banane|kaise bane|meaning|matlab|definition|fact|facts|history|itihas|summary|essay|paragraph|letter|"
+    r"application|caption|bio|names|naam batao|translate|anuvad|formula|difference|fark|farak|kya hai|kya hota|"
+    r"kya hoti|kya hote|kaun hai|kaun tha|kisne|kab hua|kaha hai|kahan hai)\b", re.I)
+
+
+_FOR_HER = re.compile(
+    r"\b(?:motivate|motivated|motivation|inspire|roast|roaster|roasting|joke|jokes|mazak|mazaak|tease|compliment|praise|"
+    r"cheer (?:me )?up|console|advice|advise|suggest|suggestion|suggestions|tips?|ideas?|opinion|explain|samjhao|"
+    r"samjha do|samjhaiye|kuch bolo|baat karo|story|kahani|shayari|poem|poetry|rap|daanto|daant do|scold|guide|teach|"
+    r"sikhao|sikha do|pep talk|hug|miss me|love me|flirt|sarcasm|sarcastic|lol|haha+)\b|😂|🤣|😅|😜|😭|🥲|🙏|❤️")
+
+
 def worth_trying(text, settings, after_command=False):
     """You asked EDITH to do something she didn't recognise (not a question, chat, code or a long text), or followed
     up a command you just gave ("thoda aur karo")."""
@@ -137,8 +155,17 @@ def worth_trying(text, settings, after_command=False):
     words = t.split()
     if len(words) < 2 or len(words) > 40:
         return False
-    if _NOT_REQUEST.search(t) or re.search(r"[{};=]|def |import |#include", t):
+    if _NOT_REQUEST.search(t) or _FOR_HER.search(t) or re.search(r"[{};=]|def |import |#include", t):
         return False
+    if actions.ADVICE.search(t):
+        return False                                   # "timer lagana chahiye ya 25?": advice, not a command
+    if _INFO_ASK.search(t):
+        return False                                   # "chai ki recipe batao": she answers it, nothing to run
+    parts = actions.split_parts(t)
+    if any(actions._dont(p) for p in parts):
+        return False                                   # "chrome mat kholna, ...": never guess a command from that
+    if len(parts) > 1 and any(len(p.split()) >= 3 and actions._QUESTION.search(p) and not actions.detect(p) for p in parts):
+        return False                                   # "close chrome, laptop hang kyun ...": a question, so EDITH answers
     return bool(_REQUEST.search(t) and _ASKING.search(t)) or (after_command and follow_up(t, True))
 
 
@@ -184,6 +211,74 @@ ALLOWED = {"app", "url", "folder", "media", "volume", "brightness", "battery", "
            "alarm", "alarm_list", "alarm_cancel", "todo", "briefing", "study", "weather", "memory", "find_files",
            "close", "lock", "remember", "forget", "ask", "hardware"}
 _KNOWN_HOSTS = {urllib.parse.urlparse(u).netloc for u in actions.SITES.values()} | {"www.google.com", "www.youtube.com"}
+
+
+# An understood command must come from what you said: it can't invent a number ("10 minutes") or a kind of job
+# (a study session, a timer) that nothing in your words or the last few messages points to.
+_TIME_WORDS = re.compile(r"\b(?:\d+|sec|secs|second|seconds|min|mins|minute|minutes|hour|hours|hr|hrs|ghanta|ghante|"
+                         r"baje|am|pm|o'?clock|aadha|half|quarter|der|subah|shaam|raat|kal|tomorrow|tonight|morning|"
+                         r"evening|noon|dopahar)\b", re.I)
+_CUES = {
+    "study": r"study|studying|padh\w*|parh\w*|focus|pomodoro|session|exam|revise|revision|concentrat\w*",
+    "timer": r"timer|remind\w*|reminder|yaad|alarm|ping|notify|alert|wake|utha\w*|jaga\w*|countdown",
+    "alarm": r"timer|remind\w*|reminder|yaad|alarm|ping|notify|alert|wake|utha\w*|jaga\w*",
+    "todo": r"list|to-?do|todos|task|tasks|kaam|add|likh\w*|note",
+    "remember": r"remember|yaad|note|save|bhool\w*|mat bhoolna",
+    "forget": r"forget|bhool\w*|delete|hata\w*|remove|mita\w*",
+    "volume": r"volume|sound|awa+z|aawaz|loud|louder|quiet|quieter|mute|unmute|tez|dheer\w*|dheem\w*|soft\w*|"
+              r"hear|sunai|speaker|audio",
+    "brightness": r"bright\w*|roshni|light|dim|dark\w*|andher\w*|chamak|aankh\w*|eyes|screen",
+    "media": r"play|pause|resume|song|songs|gaana|gaane|music|next|skip|previous|video|bajao|chala\w*|stop|track",
+    "weather": r"weather|mausam|rain|baarish|barish|umbrella|chhata|garmi|thand|temperature|dhoop|forecast",
+    "battery": r"battery|charge|charging|charger|power",
+    "briefing": r"brief\w*|briefing|plan|schedule|agenda|updates?|summary",
+}
+
+
+_ALIASES = {"chrome": r"browser|internet|net", "msedge": r"edge|browser", "explorer": r"files?|file manager|my computer|this pc",
+            "notepad": r"notes?|likhne", "calc": r"calculator|hisab|hisaab", "calculator": r"calc|hisab|hisaab",
+            "youtube": r"yt|you tube", "whatsapp": r"wa|whats app", "instagram": r"insta|ig", "spotify": r"gaana|gaane|music|songs?",
+            "settings": r"setting|control panel", "vscode": r"vs code|visual studio code|code editor", "winword": r"word",
+            "powerpnt": r"powerpoint|ppt", "excel": r"sheet|spreadsheet", "classroom": r"class"}
+
+
+def _names_it(target, words):
+    """Does what you said name this app, site or folder (allowing typos, short names like "yt", and plain words)?"""
+    t = re.sub(r"^https?://(?:www\.)?", "", (target or "").lower())
+    t = re.sub(r"\.(?:com|org|net|in|co|io|app|ai)\b.*$", "", t)
+    names = [n for n in re.split(r"[^a-z0-9]+", t) if len(n) >= 3 and n not in ("exe", "google", "www", "the", "open")]
+    if not names:
+        return True
+    said_words = [w for w in re.findall(r"[a-z0-9]+", words) if len(w) >= 2]
+    joined = words.replace(" ", "")
+    for n in names:
+        if n in joined or any(len(w) >= 3 and (n.startswith(w) or difflib.SequenceMatcher(None, n, w).ratio() >= 0.8)
+                              for w in said_words):
+            return True
+        alias = _ALIASES.get(n)
+        if alias and re.search(rf"\b(?:{alias})\b", words):
+            return True
+    return False
+
+
+def grounded(said, earlier, rewrite, command):
+    """Does the understood command come from your words (or the last few messages, for "thoda aur")?"""
+    said_low = (said or "").lower()
+    if hindi.has_devanagari(said_low):
+        said_low = hindi.to_roman(said_low).lower()
+    words = f"{said_low}\n{earlier or ''}".lower()
+    cue = _CUES.get(command.kind)
+    if cue and not re.search(rf"\b(?:{cue})\b", words):
+        return False                                   # "motivate kar do" never mentioned studying
+    if command.kind in ("app", "close", "url", "folder"):
+        # "chai ki recipe batao" read as "open notepad": the app has to be one you named (a follow-up like
+        # "isko band karo" may name it in the last few messages)
+        where = words if follow_up(said, True) else said_low
+        if not _names_it(command.target, where):
+            return False
+    if re.search(r"\d", rewrite or "") and command.kind in ("timer", "alarm", "study") and not _TIME_WORDS.search(words):
+        return False                                   # "10 minutes" out of nowhere
+    return True
 
 
 def needs_yes(command):

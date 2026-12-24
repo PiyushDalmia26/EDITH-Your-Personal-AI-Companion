@@ -294,6 +294,10 @@ _CASUAL = [
      r"timer for \1 \2"),
     (r"^(\d+(?:\.\d+)?)\s*" + _UNIT + r"\s+(?:baad|bad|me|mein|main)\s+(?:yaad dilana|yaad dila dena|yaad dilao|bata dena|"
      r"batana|bolna|bol dena)(?:\s+(?:ki|ke|to|that))?\s*(.*)$", r"remind me in \1 \2 to \3"),
+    (r"^(\d+(?:\.\d+)?)\s*" + _UNIT + r"\s+(?:baad|bad|me|mein|main)\s+(.+?)\s+(?:ki|ke|ka)\s+yaad\s+(?:dilana|dila dena|"
+     r"dilao|dila do|dila dijiye|dila dijiyega|dila diyo|karana|kara dena)$", r"remind me in \1 \2 to \3"),
+    (r"^(.+?)\s+(?:ki|ke|ka)\s+yaad\s+(?:dilana|dila dena|dilao|dila do|dila dijiye|dila dijiyega|dila diyo|karana|kara dena)"
+     r"\s+(\d+(?:\.\d+)?)\s*" + _UNIT + r"\s+(?:baad|bad|me|mein|main)$", r"remind me in \2 \3 to \1"),
     (r"^(\d+(?:\.\d+)?)\s*" + _UNIT + r"\s+(?:timer|alarm|countdown)$", r"timer for \1 \2"),
     (r"^(?:set|put|start|make|keep|create)\s+(?:an?\s+|the\s+|my\s+)?(\d+(?:\.\d+)?)\s*" + _UNIT +
      r"\s+(?:timer|alarm|countdown)$", r"timer for \1 \2"),
@@ -801,6 +805,12 @@ def _from_english(low, depth):
 
 def detect(raw, _depth=0):
     """Return a Command if the message is a direct command, else None (it's a normal chat message)."""
+    raw = _unquote(raw)
+    dont = _dont(raw)
+    if dont:
+        return dont
+    if _depth == 0 and any(_dont(p) for p in split_parts(raw)):
+        return None                                    # a "don't" with more after it: detect_many sorts it out
     ring = _ring_command(raw)
     if ring:
         return ring
@@ -821,7 +831,7 @@ def detect(raw, _depth=0):
             cmd = _from_english(long_low, _depth)
             if cmd:
                 return cmd
-        cmd = _detect_plain(raw)
+        cmd = _not_advice(_sane_target(_detect_plain(raw)), raw)
         if cmd is None or cmd.kind == "browser":
             better = _from_english(long_low, _depth)
             if better:
@@ -834,7 +844,162 @@ def detect(raw, _depth=0):
                     learned.extra = dict(learned.extra or {}, learned=raw)
                     return learned
         return cmd
-    return _detect_plain(raw)
+    return _not_advice(_sane_target(_detect_plain(raw)), raw)
+
+
+
+# ----------------------------------------------------------------------------- several commands in one message
+_JOINS = re.compile(r"\s*,?\s+(?:and then|and also|and after that|and|aur phir|aur fir|aur saath mein|aur|phir|fir|then|"
+                    r"uske baad|iske baad|after that|plus|but|lekin|magar|bas|और|फिर|और फिर|लेकिन|बस)\s+|\s*[,;]\s+|"
+                    r"(?<=[.!?])\s+", re.I)
+_QUESTION = re.compile(r"\?|\b(?:kyun|kyu|kyon|why|how|kaise|kaisa|kya|what|when|kab|kahan|where|kaun|who|which|kitna|kitni|"
+                       r"kitne|batao|bata do|bataiye|tell me|explain|samjhao)\b", re.I)
+_GRABBY = {"app", "close", "browser", "folder", "url", "volume", "brightness", "media", "lock", "screenshot", "hardware"}
+# Things that change something on the laptop or in EDITH (as opposed to answers like sums, GST, time or battery)
+ACTION_KINDS = {"volume", "brightness", "media", "app", "url", "browser", "close", "folder", "lock", "screenshot", "timer",
+                "alarm", "alarm_cancel", "todo", "study", "remember", "forget", "learn", "hardware", "type", "clipboard"}
+# Asking for advice or how to do something is a question, even when it names a command: "15 minute ka timer lagana
+# chahiye ya 25?", "should I close chrome?", "how do I take a screenshot?", "alarm kab lagau, 6 ya 7?"
+ADVICE = re.compile(
+    r"\b(?:\w+(?:na|ni|ne)\s+chahiye|chahiye\s+(?:ya|kya)|chahiye\s*\?|should (?:i|we)|shall i|do i need|how (?:do|can|should) (?:i|we|you)|"
+    r"how to|kaise|kab (?:lagau|lagaun|lagaon|karu|karun|rakhu|rakhun|kholu|kholun)|kitna rakhu|kitni rakhu|kitne baje|"
+    r"kaun sa|kaunsa|konsa|which (?:one|is)|is it (?:good|bad|better|okay|ok|safe)|better hai|sahi hai|zaroori hai|"
+    r"accha hai kya|theek hai kya)\b|\b(?:ya|or)\s+\d+(?:\s*(?:baje|min|minute|minutes))?\s*\??\s*$", re.I)
+
+
+def _not_advice(cmd, raw):
+    """An action only for a request, never for a question about it."""
+    if cmd is not None and cmd.kind in ACTION_KINDS and ADVICE.search(_unquote(raw)):
+        return None
+    return cmd
+# kinds whose own text can contain "and" ("add eggs and milk to my list"): a split must add a different kind of command
+_FREE_TEXT = {"todo", "remember", "alarm", "timer", "url", "type", "note", "study", "instant", "memory"}
+_NOT_IN_A_ROW = {"ask", "learn", "forget"}        # these change what happens next, so they stay alone
+_OPEN_CLOSE = re.compile(r"^(open|launch|start|close|quit|exit)\s+|\s+(kholo|khol do|chalu karo|band karo|band kar do)$", re.I)
+MAX_IN_A_ROW = 4
+_NOT_A_NAME = {"my", "me", "mera", "meri", "mere", "your", "the", "a", "an", "this", "that", "it", "send", "delete",
+               "remove", "share", "pay", "post", "submit", "data", "all", "everything", "sab", "kuch", "to", "for",
+               "with", "and", "please", "bhejo", "bhej", "hatao", "mitao", "play", "search", "set", "start", "stop",
+               "add", "remind", "call", "turn", "make", "find", "show", "tell", "write", "type", "read", "lock", "go",
+               "watch", "listen", "karo", "kar", "chalao", "bajao", "lagao", "laga", "band", "do", "de", "dena"}
+
+
+def split_parts(raw):
+    """The pieces of a message joined with "and", "aur", "phir", "then" or a comma. One piece if there's no join."""
+    text = (raw or "").strip()
+    if not text or "\n" in text or len(text) > 300:
+        return [text] if text else []
+    parts = [p.strip(" ,;.") for p in _JOINS.split(text)]
+    return [p for p in parts if p]
+
+
+def _carry_verb(part, neighbours, one):
+    """"open youtube and spotify": the bare "spotify" borrows the verb from its neighbour."""
+    words = part.lower().split()
+    if len(words) > 2 or _NOT_A_NAME.intersection(words):
+        return None                                   # only a short app or site name: "spotify", "google classroom"
+    for n in neighbours:
+        m = _OPEN_CLOSE.search(n or "")
+        if not m:
+            continue
+        tried = f"{m.group(1)} {part}" if m.group(1) else f"{part} {m.group(2)}"
+        cmd = one(tried)
+        if cmd and cmd.kind in ("app", "url", "close", "folder"):
+            return cmd
+    return None
+
+
+def detect_many(raw, one=None):
+    """Every command in a message, in order: "awaz kam karo aur youtube kholo" gives two. A message is only split
+    when every piece is a command by itself, so "remind me to buy bread and milk" stays one reminder.
+    `one` reads a single piece (the hardware check, then detect); returns [] when it isn't a command at all."""
+    one = one or detect
+    parts = split_parts(raw)
+    negated = [p for p in parts if _dont(p)]
+    if negated:                                        # "chrome mat kholna, bas ye batao ...": that part never runs
+        rest = [p for p in parts if p not in negated]
+        if not rest:
+            return [_dont(raw) or _dont(negated[0])]
+        found = [one(p) for p in rest]
+        if all(found) and not any(c.kind in _NOT_IN_A_ROW for c in found):
+            return found
+        return []                                      # the rest is a question or chat: the brain answers it
+    whole = one(raw)
+    if len(parts) < 2 or len(parts) > 8:
+        return [whole] if whole else []
+    found = []
+    for i, p in enumerate(parts):                      # "open youtube and spotify", "youtube aur spotify kholo"
+        near = [parts[j] for j in (i - 1, i + 1) if 0 <= j < len(parts)]
+        own = one(p)
+        misread = own is not None and own.kind == "url" and p.lower().startswith("google ") and \
+            own.target.startswith("https://www.google.com/search")
+        if own is None or misread:                     # next to "open ...", "google classroom" is the site, not a search
+            own = _carry_verb(p, near, one) or own
+        found.append(own)
+    if any(c is None for c in found):
+        asking = [p for p, c in zip(parts, found) if c is None and len(p.split()) >= 3 and _QUESTION.search(p)]
+        if asking and (whole is None or whole.kind in _GRABBY):
+            return []                                  # "close chrome, laptop hang kyun ho raha hai?": the brain answers
+        # pieces that aren't commands alone may still join into one ("set an alarm for 7, and call it gym")
+        return [whole] if whole else []
+    if len(found) > MAX_IN_A_ROW or any(c.kind in _NOT_IN_A_ROW for c in found):
+        return [whole] if whole else []
+    if whole and whole.kind in _FREE_TEXT and all(c.kind in _FREE_TEXT for c in found) and \
+            len({c.kind for c in found}) == 1 and whole.kind == found[0].kind:
+        return [whole]                                 # "add eggs and milk to my list": one to-do, not two
+    return found
+
+
+# "chrome mat kholo", "don't open youtube", "abhi chrome nahi kholna": you're asking her NOT to do it
+_DONT_EN = re.compile(r"^(?:(?:please|plz|pls|edith|hey)[\s,]+)*(?:don'?t|dont|do not|never)\s+(?:open|close|play|start|stop|"
+                      r"turn|set|lock|delete|remove|send|shut|mute|unmute|change|increase|decrease|raise|lower|launch|run|"
+                      r"search|remind|add|wake|take)\b", re.I)
+_DONT_HI = re.compile(r"(?<!yaad )(?<!yad )\b(?:mat|nahi|nahin|nai)\s+(?:kholo|khol|kholna|kholiye|khol do|chalao|chalana|chala|chalaao|band|"
+                      r"lagao|lagana|laga|badhao|badhana|ghatao|ghatana|karo|karna|kar|bajao|bajana|bhejo|bhejna|hatao|"
+                      r"hatana|mitao|mitana|dikhao|uthana|jagana|dilana|dila|lena|lo)\b", re.I)
+
+
+def _dont(raw):
+    t = (raw or "").strip().lower()
+    t = hindi.to_roman(t).lower() if hindi.has_devanagari(t) else t
+    if not t or "?" in t or len(t.split()) > 8 or re.match(r"^(?:kyun|kyu|kya|kaise|why|how|what|when)\b", t):
+        return None
+    if _DONT_HI.search(t):
+        return Command("note", "Theek hai, nahi karti.")
+    if _DONT_EN.match(t):
+        return Command("note", "Okay, I won't.")
+    return None
+
+
+_NOT_IN_A_NAME = {"mat", "nahi", "nahin", "nai", "kyun", "kyu", "kyon", "kya", "kaise", "bas", "batao", "bata", "hai",
+                  "hain", "ho", "raha", "rahi", "tha", "thi", "aur", "ya", "ko", "se", "why", "how", "what", "not", "dont",
+                  "don't", "never", "but", "then", "phir", "lekin", "hang", "slow", "kuch", "mujhe", "tum", "please"}
+
+
+def _sane_target(cmd):
+    """"open chrome mat" is not an app called "chrome mat"."""
+    if cmd is None or cmd.kind not in ("app", "close", "folder"):
+        return cmd
+    words = (cmd.target or "").lower().replace("’", "'").split()
+    if len(words) > 4 or _NOT_IN_A_NAME.intersection(words):
+        return None
+    return cmd
+
+
+_QUOTES = "\"'“”‘’`«»"
+
+
+def _unquote(raw):
+    """A stray quote or bracket around the message ("18% gst on 2450 kitna hoga?\"") doesn't change what you asked."""
+    t = (raw or "").strip()
+    for _ in range(2):
+        if len(t) >= 2 and t[0] in _QUOTES and t[-1] in _QUOTES:
+            t = t[1:-1].strip()                        # the whole message in quotes
+        if t and t[-1] in _QUOTES and sum(t.count(q) for q in _QUOTES) % 2:
+            t = t[:-1].rstrip()                        # one quote left over at the end
+        if t and t[0] in _QUOTES and sum(t.count(q) for q in _QUOTES) % 2:
+            t = t[1:].lstrip()                         # or at the start
+    return t
 
 
 def _detect_plain(raw):

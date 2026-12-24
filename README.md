@@ -669,6 +669,20 @@ What you should do too: give each cloud key a monthly spending limit on its prov
 - To-do list: `data\todos.json`. Study log: `data\study.json`. Alarm sounds (and your own song): `data\tones`. Taught phrases: `data\learned.json`.
 - API keys: Windows Credential Manager, under "EDITH Assistant" (or `data/keys.json` if that isn't available).
 
+## Automatic tests
+
+Every change is checked by 34 test files with over 800 checks, many built from real messages that once went wrong
+(a recipe read as "open notepad", "mat kholna" parts, thinking that wouldn't stop). From the EDITH folder:
+
+```
+python tests/run_tests.py            # everything, about 5-10 minutes
+python tests/run_tests.py --quick    # only the logic tests, about a minute
+```
+
+They need no Ollama, internet or API keys (fake brains answer instead), and they never touch your own EDITH: a
+separate copy runs on its own port with a temporary data folder, no access to Windows Credential Manager, and every
+command as a dry run. Details in [`tests/README.md`](tests/README.md).
+
 ## Project structure
 
 | Path | What it does |
@@ -698,6 +712,7 @@ What you should do too: give each cloud key a monthly spending limit on its prov
 | `edith_core/storage.py` | Settings, chats, memory, activity feed and API keys |
 | `edith_core/bus.py`, `desktop.py` | Live events and tasks; tray icon, notifications, shortcuts |
 | `web/` | The command-center interface (HTML, CSS, JavaScript, fonts) |
+| `tests/` | 34 automatic test files (over 800 checks), run with `python tests/run_tests.py` (see `tests/README.md`) |
 
 
 ## Credits and licenses

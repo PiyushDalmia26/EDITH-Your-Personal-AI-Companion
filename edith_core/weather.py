@@ -143,6 +143,31 @@ def tile(settings=None):
         return {"error": str(e)}
 
 
+_facts = {"at": 0.0, "for": None, "text": None}
+
+
+def facts(settings=None):
+    """The live weather as plain facts for a brain's instructions ("Pune: 24°C, clear sky..."), so a weather
+    question asked inside chat ("weather kaisa hai, aur ek joke bhi sunao") gets the real numbers. None if weather
+    isn't set up or can't be fetched. Kept for 10 minutes, like the tile."""
+    settings = settings or storage.load_settings()
+    key, city = storage.get_key("openweather"), (settings.get("weather_city") or "").strip()
+    if not key or not city:
+        return None
+    if _facts["for"] == city and time.time() - _facts["at"] < 600:
+        return _facts["text"]
+    try:
+        c = current(city, key, settings)
+    except (WeatherError, KeyError, ValueError):
+        return None
+    text = (f"{c['city']}: {c['temp']}{c['deg']} (feels like {c['feels']}{c['deg']}), {c['desc'].lower() or 'clear'}, "
+            f"humidity {c['humidity']}%, wind {c['wind']} {c['speed']}. Today's range so far {c['min']}{c['deg']} to "
+            f"{c['max']}{c['deg']}.")
+    _facts.update(at=time.time(), text=text)
+    _facts["for"] = city
+    return text
+
+
 def check_key(key):
     """Prove a key works before saving it."""
     if not re.match(r"^[A-Za-z0-9]{16,64}$", key):

@@ -239,10 +239,66 @@ _in_memory_lock = threading.Lock()
 
 
 def _make_room(model, settings):
+    """One brain in memory at a time, but only when memory is short: if the next model fits next to the last one,
+    both stay loaded, so going back (picture reader -> maths brain -> picture reader) doesn't reload anything."""
     with _in_memory_lock:
         before, _in_memory["model"] = _in_memory["model"], model
-    if before and before != model and settings.get("one_brain", True):
+    if before and before != model and settings.get("one_brain", True) and not _fits_alongside(model):
         ollama_unload(before)
+
+
+_sizes = {"at": 0.0, "bytes": {}}
+
+
+def _model_bytes(model):
+    if time.time() - _sizes["at"] > 300:
+        try:
+            with urllib.request.urlopen(OLLAMA_HOST + "/api/tags", timeout=5) as r:
+                _sizes["bytes"] = {m.get("name"): int(m.get("size") or 0) for m in json.loads(r.read()).get("models", [])}
+            _sizes["at"] = time.time()
+        except Exception:
+            pass
+    return _sizes["bytes"].get(model) or _sizes["bytes"].get(model + ":latest") or 4_000_000_000
+
+
+def _fits_alongside(model):
+    """Is there room for this model (plus 1.5 GB to spare) without unloading the one before?"""
+    try:
+        import psutil
+        free = int(os.environ.get("EDITH_TEST_FREE_RAM") or psutil.virtual_memory().available)
+    except Exception:
+        return False
+    return free > _model_bytes(model) * 1.3 + 1_500_000_000
+
+
+# ---- how long each step took, from Ollama's own numbers (set when an answer ends, in the thread that read it)
+_stats = threading.local()
+
+
+def _remember_stats(model, obj):
+    _stats.value = {"model": model, "load": obj.get("load_duration", 0) / 1e9,
+                    "prompt_tokens": obj.get("prompt_eval_count", 0), "prompt": obj.get("prompt_eval_duration", 0) / 1e9,
+                    "tokens": obj.get("eval_count", 0), "write": obj.get("eval_duration", 0) / 1e9}
+
+
+def take_stats():
+    """The numbers of the last local answer in this thread (or None), and forget them."""
+    value = getattr(_stats, "value", None)
+    _stats.value = None
+    return value
+
+
+def gpu_share(model):
+    """How much of a loaded model sits on the graphics chip: 100 = all on the GPU, 0 = all on the CPU, None = unknown."""
+    try:
+        with urllib.request.urlopen(OLLAMA_HOST + "/api/ps", timeout=3) as r:
+            for m in json.loads(r.read()).get("models", []):
+                if m.get("name") in (model, model + ":latest") or m.get("model") in (model, model + ":latest"):
+                    size = int(m.get("size") or 0)
+                    return round(100 * int(m.get("size_vram") or 0) / size) if size else None
+    except Exception:
+        pass
+    return None
 
 
 def ollama_unload(model):
@@ -273,17 +329,19 @@ def ollama_delete(model):
 _CHATML = re.compile(r"qwen|qwq", re.I)
 
 
-def ollama_answer_now(model, system, messages, thought, settings):
-    """Stop a model that keeps re-checking: it writes its answer from the thinking it has already done."""
-    return guard_thinking(_answer_now(model, system, messages, thought, settings))
+def ollama_answer_now(model, system, messages, thought, settings, hint=None):
+    """Stop a model that keeps re-checking: it writes its answer from the thinking it has already done. `hint` is the
+    answer its thinking reached most often: the write-up is told to end on it, so it doesn't drift at the last step."""
+    return guard_thinking(_answer_now(model, system, messages, thought, settings, hint))
 
 
-def _answer_now(model, system, messages, thought, settings):
+def _answer_now(model, system, messages, thought, settings, hint=None):
     if not _CHATML.search(model):
         # Other families: ask again with the thinking so far, and tell it to stop checking and write the answer.
-        ask = ("Stop checking now. Your thinking so far (below) has already reached the answer several times. Don't start "
-               "over: write the final solution and the answer clearly.\n\n<your_thinking>\n" + thought[-6000:] +
-               "\n</your_thinking>")
+        ask = ("Stop checking now. Your thinking so far (below) has already worked this out. Don't start over: write the "
+               "final solution and the answer clearly." +
+               (f" Your thinking reached {hint} most often, so finish with that answer." if hint else "") +
+               "\n\n<your_thinking>\n" + thought[-6000:] + "\n</your_thinking>")
         yield from _ollama_chat(model, system, list(messages) + [{"role": "user", "content": ask, "images": []}],
                                 dict(settings, num_predict=4000))
         return
@@ -295,9 +353,11 @@ def _answer_now(model, system, messages, thought, settings):
     room = max(2000, int(ctx * 3.2) - len(prompt) - 9000)          # the question and the answer must still fit
     if len(thought) > room:
         thought = thought[:800] + "\n…\n" + thought[-(room - 800):]
-    prompt += ("<|im_start|>assistant\n<think>\n" + thought.rstrip() +
-               "\n\nI've checked this enough times and the answer is settled. Now I'll write the final solution clearly.\n"
-               "</think>\n\n")
+    close = (f"\n\nI've checked this enough times. The answer I kept getting is {hint}, so that is my final answer. "
+             f"Now I'll write the final solution clearly and finish with {hint}.\n" if hint else
+             "\n\nI've thought about this long enough. Now I'll write the final solution clearly from what I've worked "
+             "out, and give one final answer.\n")
+    prompt += "<|im_start|>assistant\n<think>\n" + thought.rstrip() + close + "</think>\n\n"
     options = {"temperature": float(settings.get("temperature", 0.7)), "num_ctx": ctx, "num_predict": 2500}
     if not settings.get("use_gpu", True):
         options["num_gpu"] = 0
@@ -316,6 +376,7 @@ def _answer_now(model, system, messages, thought, settings):
             if obj.get("response"):
                 yield ("text", obj["response"])
             if obj.get("done"):
+                _remember_stats(model, obj)
                 break
     finally:
         resp.close()
@@ -340,6 +401,9 @@ def _ollama_chat(model, system, messages, settings):
         options["num_gpu"] = 0  # run entirely on the CPU
     if settings.get("num_predict"):
         options["num_predict"] = int(settings["num_predict"])   # a cap on the reply's length
+    for key in ("repeat_penalty", "repeat_last_n", "top_p"):
+        if settings.get(key) is not None:
+            options[key] = settings[key]
     msgs = [{"role": "system", "content": system}]
     for m in messages:
         item = {"role": m["role"], "content": m["content"]}
@@ -372,6 +436,7 @@ def _ollama_chat(model, system, messages, settings):
             if msg.get("content"):
                 yield ("text", msg["content"])
             if obj.get("done"):
+                _remember_stats(model, obj)
                 break
     finally:
         resp.close()

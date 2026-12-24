@@ -190,8 +190,10 @@ def _bad(what):
 
 _CALC_PREFIX = re.compile(r"^(?:what(?:'s| is| will be| would be)|whats|how much is|calculate|calc|compute|evaluate|solve|"
                           r"tell me|find|work out|kitna hota hai|kitna hai|batao)\s+(?:the\s+(?:value|answer)\s+of\s+)?")
-_CALC_SUFFIX = re.compile(r"\s*(?:=|equals|equal to|is equal to|kitna hota hai|kitna hua|kitna hoga|kitna hai|kitne hote hain|"
-                          r"kitna aayega|kitna ayega|kya hota hai|kya hoga|kya hai|batao|bata do|hota hai|hoga|please|\?)+\s*$")
+_CALC_SUFFIX = re.compile(r"(?:\s*(?:=|equals|equal to|is equal to|kitna hota hai|kitna hua|kitna hoga|kitna hai|kitne hote hain|"
+                          r"kitna aayega|kitna ayega|kya hota hai|kya hoga|kya hai|batao|bata do|hota hai|hoga|please|\?|"
+                          r"(?:toh|to)\s+kitna|total kitna|kitna|lagega|lagegi|lagta hai|lagti hai|lagaoge|lagao|"
+                          r"total|in total|altogether))+\s*$")
 _FUNC_WORDS = [
     (r"\bsquare root of\b|\bunder ?root\b|\bsquare root\b|\broot of\b|\bsqrt of\b|√", " sqrt "),
     (r"\bcube root of\b|\bcube root\b", " cbrt "),
@@ -284,10 +286,12 @@ def _percent(low):
         return f"{fmt(a)}% of {fmt(b)} is {fmt(a * b / 100)}."
     m = re.fullmatch(_N + r"\s*%\s+gst\s+(?:on|of|for|par|pe)\s+" + _N, low) or \
         re.fullmatch(r"gst\s+(?:of\s+)?" + _N + r"\s*%\s+(?:on|of|for)\s+" + _N, low) or \
-        re.fullmatch(_N + r"\s+(?:par|pe|on)\s+" + _N + r"\s*%\s+gst(?:\s+(?:kitna|kitni))?", low)
+        re.fullmatch(_N + r"\s+(?:par|pe|on|ka|ki|ke|with|plus|\+)\s+" + _N + r"\s*%\s+gst(?:\s+(?:kitna|kitni))?", low) or \
+        re.fullmatch(r"gst\s+(?:on|of|for)\s+" + _N + r"\s+(?:at|@)\s+" + _N + r"\s*%", low)
     if m:
         rate, amount = _num(m.group(1)), _num(m.group(2))
-        if re.fullmatch(_N + r"\s+(?:par|pe|on)\s+.*", low):
+        if re.fullmatch(_N + r"\s+(?:par|pe|on|ka|ki|ke|with|plus|\+)\s+.*", low) or low.startswith("gst ") and " at " in low \
+                or low.startswith("gst ") and "@" in low:
             amount, rate = rate, amount
         tax = amount * rate / 100
         return f"{fmt(rate)}% GST on ₹{fmt(amount)} is ₹{fmt(round(tax, 2))}, so the total is ₹{fmt(round(amount + tax, 2))}."
@@ -436,7 +440,7 @@ def convert(low):
         elif m:
             src, dst, value = m.group(1), m.group(2), 1.0
     if value is None:
-        return None
+        return _loose_convert(low)
     dst = re.sub(r"^(?:kitne|kitna|kitni|how many)\s+", "", dst.strip())
     a, b = _unit(src), _unit(dst.replace("feet and inches", "feet").replace("ft and in", "ft"))
     if not a or not b:
@@ -451,6 +455,31 @@ def convert(low):
     if a[0] == "length" and b[2] == "ft" and a[2] in ("cm", "m", "mm"):
         line = f"{short(value)} {a[2]} = {_feet_inches(value * a[1])} ({short(result)} ft)."
     return line
+
+
+# "bas itna batao ki 45 minute ke study session mein kitne seconds hote hain?", "how many seconds are in a 45 minute
+# study session?": a conversion with words around it. Only when it ends asking "how many <unit>", and both are units.
+_LOOSE_HI = re.compile(r"(\d+(?:\.\d+)?)\s*([a-z°²]+)\b(?:\s+(?:ke|ka|ki|of|wala|wale|wali|long)\b[^?\d]{0,30}?)?\s+"
+                       r"(?:me|mein|main|in)\s+(?:kitne|kitni|kitna|how many)\s+([a-z°²]+)"
+                       r"(?:\s+(?:hote|hota|hoti|honge|hoga|hogi|hain|hai|are|is|there))*\s*\??$")
+_LOOSE_EN = re.compile(r"how many\s+([a-z°²]+)\s+(?:are\s+)?(?:there\s+)?in\s+(?:a|an|one|the)?\s*(\d+(?:\.\d+)?)\s*-?\s*([a-z°²]+)"
+                       r"\b[^?\d]{0,30}\??$")
+
+
+def _loose_convert(low):
+    m = _LOOSE_HI.search(low)
+    if m:
+        value, src, dst = float(m.group(1)), m.group(2), m.group(3)
+    else:
+        m = _LOOSE_EN.search(low)
+        if not m:
+            return None
+        dst, value, src = m.group(1), float(m.group(2)), m.group(3)
+    a, b = _unit(src), _unit(dst)
+    if not a or not b or a[0] != b[0] or a == b or a[0] == "temp":
+        return None
+    result = value * a[1] / b[1]
+    return f"{short(value)} {_one(a[2], value)} = {short(result)} {_one(b[2], result)}."
 
 
 # ----------------------------------------------------------------------------- time and dates

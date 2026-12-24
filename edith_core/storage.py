@@ -68,7 +68,10 @@ DEFAULT_SETTINGS = {
     "context_length": 8192,
     "use_gpu": True,
     "one_brain": True,
+    "pictures_cloud": False,     # off: pictures are read on your laptop. On: your cloud brain solves picture questions
+    "hinglish_cloud": False,     # off: Hinglish chat stays on your laptop. On: your cloud brain answers it (better Hindi)
     "ai_commands": True,
+    "auto_answer": True,         # at the thinking limit, she writes her answer by herself (no need to press Answer now)
     "local_thinking": False,
     # voice (phase 2)
     "voice_replies": True,       # read answers aloud
@@ -88,7 +91,9 @@ DEFAULT_SETTINGS = {
     # daily helpers (2.4)
     "daily_greeting": True,      # a short briefing when EDITH opens
     "briefing_when": "start",    # "start": every time EDITH starts; "day": only the first time each day
-    "think_limit": 180,          # seconds of thinking before EDITH asks what to do (0: no limit)
+    "think_limit": 600,          # the longest she may think, in seconds (0: no cap). She stops sooner by herself
+                                 # when she's only re-checking, so this is a safety cap, not a target
+    "think_v2": True,            # think_limit means "the longest" (it used to be a 3-minute cut)
     "chat_recall": "local",      # memory across chats: "local" (local brains only), "all" (cloud too) or "off"
     "battery_alerts": True,      # warn at 20% and 10% when on battery
     "focus_minutes": 25,         # default study session length
@@ -159,6 +164,8 @@ def load_settings():
             settings[key] = DEFAULT_SETTINGS[key]
     if EDITION == "local":
         settings["agent_brain"] = "local"
+    if "think_v2" not in saved and settings.get("think_limit") in (60, 120, 180):
+        settings["think_limit"] = 600     # the old cut stopped problems that needed 5 minutes; she now stops by herself
     return settings
 
 
@@ -187,14 +194,14 @@ def update_settings(patch):
                 settings["temperature"] = max(0.0, min(2.0, float(value)))
             elif key == "context_length" and isinstance(value, (int, float)):
                 settings["context_length"] = int(max(2048, min(131072, value)))
-            elif key in ("use_gpu", "one_brain", "ai_commands", "local_thinking", "confirm_cloud", "voice_replies", "voice_effect",
+            elif key in ("use_gpu", "one_brain", "hinglish_cloud", "pictures_cloud", "ai_commands", "auto_answer", "local_thinking", "confirm_cloud", "voice_replies", "voice_effect",
                          "read_full", "wake_word", "close_to_tray", "pc_control", "chrome_tasks", "daily_greeting",
                          "battery_alerts") and isinstance(value, bool):
                 settings[key] = value
             elif key == "voice" and value in VOICES:
                 settings["voice"] = value
             elif key == "think_limit":
-                if value in (0, 60, 120, 180, 300, 600):
+                if value in (0, 60, 120, 180, 300, 600, 900, 1200):
                     settings[key] = int(value)
             elif key == "chat_recall":
                 if value in ("local", "all", "off"):

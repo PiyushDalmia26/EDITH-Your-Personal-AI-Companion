@@ -115,8 +115,8 @@ def roles(settings, models=None):
 # ----------------------------------------------------------------------------- what kind of job is this message?
 
 _CODE_STRONG = re.compile(
-    r"```|\b(?:code|coding|codes|program|programs|programming|programme|python|java|javascript|typescript|golang|rust|kotlin|"
-    r"swift|php|ruby|html|css|sql|mysql|bash|powershell|verilog|vhdl|debug|debugging|compile|compiler|compilation|"
+    r"```|\b(?:python|java|javascript|typescript|golang|rust|kotlin|"
+    r"swift|php|ruby|html|css|sql|mysql|bash|powershell|verilog|vhdl|compile|compiler|compilation|"
     r"syntax error|traceback|stack trace|segmentation fault|runtime error|leetcode|codeforces|codechef|hackerrank|dsa|"
     r"data structures?|linked list|binary tree|binary search|hash ?map|recursion|recursive|regex|github|npm|"
     r"pip install|react|flask|django|node\.?js|frontend|backend|time complexity|big o|sorting algorithm|bubble sort|"
@@ -127,6 +127,38 @@ _CODE_STRONG = re.compile(
     r"|\b(?:type|value|name|syntax|index|key|attribute|import|modulenotfound|zerodivision|indentation|runtime|reference|"
     r"filenotfound|recursion|overflow|assertion|unboundlocal|permission)error\b"
     r"|\b(?:nullpointer|arrayindexoutofbounds|classcast|illegalargument|numberformat|concurrentmodification)exception\b")
+# "code", "coding", "program": about code only when you ask for something with it ("code likho", "fix my code",
+# "mera code chal nahi raha"). A joke or a story that just mentions coding is chat.
+_CODE_TOPIC = re.compile(r"\b(?:code|coding|codes|coded|program|programs|programming|programme|debug|debugging)\b")
+_CODE_ASK = re.compile(r"\b(?:write|writing|likho|likh do|likhna|likhke|bana do|banao|banana|fix|fixing|debug|explain|"
+                       r"samjhao|review|optimi[sz]e|refactor|convert|implement|implementing|compile|run|running|error|errors|"
+                       r"bug|bugs|issue|output|not working|doesn'?t work|isn'?t working|chal nahi raha|nahi chal raha|"
+                       r"kaam nahi kar raha|help me|help with|how (?:do|to|can)|kaise|what(?:'s| is) wrong|in (?:c|python|java)|"
+                       r"complete|correct|improve|check)\b")
+_CHATTY = re.compile(r"\b(?:roast|roaster|roasting|joke|jokes|mazak|mazaak|majak|sarcasm|sarcastic|lol|lmao|haha+|hehe+|funny|tease|"
+                     r"meme|memes|pagal|bakwas|burnt out|burned out|burnout|burn out|story|kahani|shayari|poem|rap|"
+                     r"thak gaya|thak gayi|thak gaye|thaka hua|thaki hui|pak gaya|pak gayi|bored|bore ho|tired|exhausted|"
+                     r"stressed|tension|vent|motivate|motivation|cheer me up|mood off|sunao)\b|😂|🤣|😅|😆|😜|😭|🥲|😩")
+# A quick explanation ("what is", "difference between", "in 2 lines", "no code needed") goes to the fast chat brain:
+# thinking brains are for real work, code to write or fix, or a problem with numbers to solve.
+_LIGHT = re.compile(
+    r"\b(?:explain|explanation|what is|what are|what's|whats|what does|meaning of|define|definition|difference between|"
+    r"differences between|diff between|difference of|compare|comparison|vs|versus|kya hota hai|kya hai|kya hote hain|"
+    r"kya hoti hai|kya fark|kya farak|matlab|samjhao|samjha do|samjhaiye|tell me about|overview|summary|summari[sz]e|"
+    r"in short|briefly|brief|short answer|in (?:\d+|one|two|three|four|five|a few) (?:simple |short |easy )?"
+    r"(?:lines?|words?|sentences?|points?)|one[- ]liner|simple words|simple language|easy words|eli5|no code|"
+    r"without code|code (?:mat|nahi|na)|why is|why are|why do|why does|how does|how do|when to use|when should i use|"
+    r"pros and cons|advantages|disadvantages|uses of|use of|examples? of|formula (?:for|of)|ka formula|formula kya|"
+    r"which is better|which one is better|is it better)\b")
+_CODE_WORK = re.compile(
+    r"\b(?:write|writing|likho|likh do|likhna|banao|bana do|build|create|make (?:a|an|me|my)|implement|fix|debug|"
+    r"error|errors|bug|bugs|traceback|exception|not working|doesn'?t work|isn'?t working|chal nahi raha|nahi chal raha|"
+    r"kaam nahi kar raha|optimi[sz]e|refactor|convert|complete (?:the|this|my)|code for|program for|program to|"
+    r"script (?:to|that|for)|function (?:to|that|for)|output of|predict the output|dry run|this code|my code|"
+    r"the following|below code|above code|is code|ye code|yeh code)\b")
+_MATH_WORK = re.compile(
+    r"\b(?:solve|solving|prove|derive|calculate|find|evaluate|integrate|differentiate|simplify|how many|maximi[sz]e|"
+    r"minimi[sz]e|numerical|numericals|hal karo|nikalo|compute|determine|jee|neet|olympiad|question|ques|q\d+)\b")
 _CODE_WEAK = re.compile(r"\b(function|loop|array|variable|bug|error|errors|output|class|object|string|integer|algorithm|"
                         r"complexity|terminal|install|library|module|arduino|sketch|exception|crash|crashes|script|api|json|git)\b")
 _CODE_FILE = re.compile(r'<file name="[^"]+\.(?:py|ipynb|js|mjs|ts|tsx|jsx|java|c|cpp|cc|h|hpp|cs|go|rs|kt|swift|php|rb|'
@@ -162,17 +194,35 @@ def _kind(text, has_images=False):
     plain = _LATEX.sub(" ", plain)
     low = plain.lower()
     files_code = 3 if _CODE_FILE.search(text or "") else 0
-    code = min(6, 2 * len(_CODE_STRONG.findall(low))) + min(2, len(_CODE_WEAK.findall(low))) + files_code
+    strong = len(_CODE_STRONG.findall(low))
+    topic = len(_CODE_TOPIC.findall(low))
+    asking = bool(_CODE_ASK.search(low))
     code_lines = len(re.findall(r"[;{}]\s*$", plain, re.M))
+    real = strong or files_code or code_lines >= 2           # code itself, a language, an error name...
+    if _CHATTY.search(low) and not real:
+        topic = 0                                            # "roast me, I coded all day": chat
+    code = min(6, 2 * strong + (2 if asking or real else 1) * topic) + min(2, len(_CODE_WEAK.findall(low))) + files_code
     if code_lines >= 2:
         code += 3
-    reason = min(6, 2 * len(_REASON_STRONG.findall(low))) + min(2, len(_REASON_WEAK.findall(low))) + \
-        min(2, len(_MATH_SIGNS.findall(low))) + min(4, latex)
-    if _QUANTITY.search(low) and _ASK_VALUE.search(low):
+    weak = min(2, len(_REASON_WEAK.findall(low)))
+    signs = min(2, len(_MATH_SIGNS.findall(low))) + min(4, latex)
+    word_problem = bool(_QUANTITY.search(low) and _ASK_VALUE.search(low))
+    if _CHATTY.search(low) and not (_REASON_STRONG.search(low) or signs or word_problem or re.search(r"\d", low)):
+        weak = 0                        # "physics ke formulas se burnt out ho gaya, joke sunao": chat
+    reason = min(6, 2 * len(_REASON_STRONG.findall(low))) + weak + signs
+    if word_problem:
         reason += 2                     # a word problem: numbers with units and "find ..."
+    light = bool(_LIGHT.search(low))
     if code >= 2 and code >= reason:
+        has_code = "```" in (text or "") or code_lines >= 2 or files_code or re.search(
+            r"\b(?:def|class)\s+\w+\s*[(:]|#include|console\.log|printf\s*\(|cout\s*<<|public static void|=>|"
+            r"\w+error\b|\w+exception\b", low)
+        if light and not has_code and not _CODE_WORK.search(low):
+            return "chat", "a quick explanation"      # "list vs tuple in 2 lines, no code needed": no thinking
         return "code", "it's about code"
     if reason >= 2:
+        if light and not (signs or word_problem or _MATH_WORK.search(low) or re.search(r"\d", low)):
+            return "chat", "a quick explanation"      # "what is the formula for kinetic energy"
         return "reason", "it's maths or a problem to solve"
     return "chat", ""
 
@@ -254,7 +304,35 @@ def pick(messages, settings, models=None):
     job, _ = classify(messages)
     r = roles(settings, models)
     model = r[job]["model"] or r["chat"]["model"] or models[0]["id"]
+    if job == "chat" and not r["chat"]["chosen"] and messages and _HINGLISH_WORDS.search(
+            (user_words(messages[-1].get("content") or "")).lower()):
+        model = hindi_chat_model(models) or model     # Hinglish: a model trained on more Hindi writes it better
     return model, job
+
+
+# Families trained on much more Hindi than llama3.2: for Hinglish chat, one of these is used when it's downloaded.
+_HINDI_FAMILIES = [r"hindi|hinglish|indic|sarvam|airavata|bharat|nanda",       # made for Hindi: first choice
+                   r"^gemma3[:\-]", r"^qwen2\.5[:\-](?!.*coder)", r"^qwen3[:\-].*instruct", r"^gemma2[:\-]", r"^aya"]
+_HINGLISH_WORDS = re.compile(r"[\u0900-\u097F]|\b(?:hai|hain|hoon|kya|kyun|kaise|nahi|nahin|mujhe|tum|tumhe|tumhara|"
+                             r"tumhari|aap|yaar|bhai|karo|kar|batao|bata|kaisa|kaisi|accha|achha|thoda|bahut|kuch|"
+                             r"karna|chahiye|matlab|samjhao|kal|aaj|abhi|padhai|padh|exam|dimag|dil|wala|wali)\b")
+
+
+def is_hinglish(text):
+    """Hindi or Hinglish words in a message (two or more, or any Devanagari)."""
+    t = (text or "").lower()
+    return bool(re.search(r"[\u0900-\u097F]", t)) or len(_HINGLISH_WORDS.findall(t)) >= 2
+
+
+def hindi_chat_model(models):
+    """The best downloaded model for Hinglish and Hindi chat (answers without thinking first), or None."""
+    for family in _HINDI_FAMILIES:
+        for m in sorted(models, key=lambda m: -params_of(m)):
+            if _SEE_ONLY.search(m["id"]):
+                continue                                   # a picture reader (qwen3-vl...) is never the chat brain
+            if re.search(family, m["id"], re.I) and params_of(m) <= 9 and "thinking" not in (_caps(m["id"]) or []):
+                return m["id"]
+    return None
 
 
 def best_for(job, settings):

@@ -254,16 +254,19 @@
                   <option value="16384">16,384 tokens (long files)</option>
                   <option value="32768">32,768 tokens (needs lots of RAM)</option>
                 </select></label>
-              <label class="field"><span>Thinking limit</span>
+              <label class="field"><span>Longest thinking <span class="fine">(she stops sooner by herself once she's only re-checking)</span></span>
                 <select id="thinkLimit" class="select">
-                  <option value="60">Ask me after 1 minute of thinking</option>
-                  <option value="120">Ask me after 2 minutes</option>
-                  <option value="180">Ask me after 3 minutes (recommended)</option>
-                  <option value="300">Ask me after 5 minutes</option>
-                  <option value="600">Ask me after 10 minutes</option>
-                  <option value="0">Never: let her think as long as she wants</option>
+                  <option value="180">3 minutes</option>
+                  <option value="300">5 minutes</option>
+                  <option value="600">10 minutes (recommended)</option>
+                  <option value="900">15 minutes</option>
+                  <option value="1200">20 minutes</option>
+                  <option value="0">No limit</option>
                 </select></label>
+              <label class="check"><input type="checkbox" id="autoAnswer"> Stop by herself and write the answer <span class="fine">(when she's only re-checking, or at the longest thinking. Off: she thinks until you press Answer now)</span></label>
               <label class="check"><input type="checkbox" id="gpuInput"> Use the Intel Arc graphics <span class="fine">(turn off if Ollama crashes)</span></label>
+              <label class="check"><input type="checkbox" id="picturesCloud"> Let my cloud brain solve picture questions <span class="fine">(seconds instead of minutes on a laptop. The picture goes to Gemini, Claude or ChatGPT, so it leaves your laptop)</span></label>
+              <label class="check"><input type="checkbox" id="hinglishCloud"> Let my cloud brain answer Hinglish chat <span class="fine">(much more natural Hindi. Those messages go to Gemini, Claude or ChatGPT, so they leave your laptop. Commands and English chat stay local)</span></label>
               <label class="check"><input type="checkbox" id="oneBrain"> One brain in memory at a time <span class="fine">(saves RAM: when one brain hands over to another, the first is unloaded. Switching takes a few seconds longer)</span></label>
             </div>
           </div>
